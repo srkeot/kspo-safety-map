@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v9.2 실전완성)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v9.3 화수목·용역2일)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -176,6 +176,11 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 .sync-badge{font-size:11px;padding:3px 8px;border-radius:99px;font-weight:700;background:#1e293b;border:1px solid #334155;color:#94a3b8;display:inline-flex;align-items:center;gap:4px;}
 .sync-badge.live{background:#064e3b;border-color:#10b981;color:#a7f3d0;}
 
+
+.tag-staff{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;}
+.tag-only{background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;}
+.fac-pill.out-only{background:#f8fafc;border-style:dashed;opacity:.82;}
+
 </style>
 </head>
 <body>
@@ -194,7 +199,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v9.2 실전완성</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v9.3 화수목·용역2일</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -404,7 +409,8 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
         <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0;background:#f8fafc;padding:12px;border-radius:8px;">
           <label style="color:#c2410c;font-weight:700;"><input type="checkbox" id="cLockConfirmed" checked /> <b>[확정 일정 보호] 공문발송·완료 일정 고정:</b> 이미 공문발송·완료된 시설은 그대로 잠그고, 초안·협의중 시설만 빈 칸에 재배치</label>
           <label style="color:#1d4ed8;font-weight:700;"><input type="checkbox" id="c0MetroFirst" checked /> <b>[초반 수도권 우선] 서울 → 경기·인천 우선 소화:</b> 점검 초창기에 서울 및 인근 수도권 시설을 먼저 쳐낸 뒤 지방 출장으로 전환</label>
-          <label><input type="checkbox" id="c1Fri" checked /> <b>[금요일 내근 원칙] 월~목 현장점검:</b> 금요일은 사무실 복귀 및 보고서 작성</label>
+          <label><input type="checkbox" id="c1Fri" checked /> <b>[금요일 내근 1원칙]</b> 금요일은 사무실 복귀 및 보고서 작성</label>
+          <label style="color:#0369a1;font-weight:700;"><input type="checkbox" id="c1MonSoft" checked /> <b>[월요일 내근(화·수·목 점검) + 막판 자동확장]:</b> 기본 화·수·목 3일만 현장점검하되, 목표 마감일까지 못 끝날 경우 마지막 주간들부터 필요한 만큼만 월·화·수·목으로 자동 확장</label>
           <label style="color:#047857;font-weight:700;"><input type="checkbox" id="c4RegionRelay" checked /> <b>[권역 동시 집중 투입] 전 조 합동 릴레이:</b> 지방 출장 시 부산·경남, 호남, 강원 등 같은 권역을 모든 조가 같은 주간에 집중 소화 후 다음 권역 이동</label>
           <label><input type="checkbox" id="c3Cluster" checked /> <b>[GPS 최단거리 & 복합시설 묶음]:</b> 반경 150m 복합시설을 세트로 묶고, 권역 내 실제 GPS 최단거리 순으로 연속 배치</label>
         </div>
@@ -476,6 +482,21 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
             <option value="0.5">0.5일 (하루 2개소)</option>
             <option value="1.0" selected>1.0일 (하루 1개소 · 체시법 확인)</option>
           </select>
+        </div>
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px;border-radius:8px;margin:10px 0;">
+          <b style="font-size:12px;color:#1e3a8a;">🏢 3만㎡ 이상 초대형 용역 2일(시설/소방) · 공단 직원 1일 선택 참여</b>
+          <div class="form-row" style="margin-top:8px;margin-bottom:6px;">
+            <label style="min-width:auto;"><input type="checkbox" id="outXL2Day" checked onchange="previewOutsource()" /> 연면적 <input id="outXL2DayTh" type="number" step="5000" value="30000" style="width:85px" oninput="previewOutsource()" /> ㎡ 이상은 용역사 2일(시설/소방) 배치, 직원은 그중 하루만 체시법 참여</label>
+          </div>
+          <div class="form-row" style="margin-bottom:0;">
+            <label>기본 직원 참여일</label>
+            <select id="outStaffJoinDefault" onchange="previewOutsource()">
+              <option value="1" selected>1일차 참여 (2일차 용역단독)</option>
+              <option value="2">2일차 참여 (1일차 용역단독)</option>
+              <option value="alt">1일차·2일차 교차 배정</option>
+            </select>
+            <span style="font-size:11px;color:var(--muted);">※ 개별 시설 클릭 시 1일차/2일차 자유 변경 가능</span>
+          </div>
         </div>
         <div style="background:#f8fafc;padding:10px;border-radius:8px;margin:10px 0;display:flex;flex-direction:column;gap:7px;">
           <b style="font-size:12px;">용역 대상 자동 추출 조건 (개별 시설 상세창에서 수동 추가/제외 가능)</b>
@@ -588,6 +609,9 @@ function defaultSeasonData(season) {
       incArea: true,
       areaTh: 30000,
       incPro: true,
+      xl2Day: true,
+      xl2DayTh: 30000,
+      staffJoinDefault: '1',
       endDate: ''
     },
     assignments: {}, // facId -> { teamId, date, isOutsource?:bool }
@@ -601,7 +625,7 @@ function defaultState() {
   return {
     season: '27상',
     rules: { thXL:30000, thL:10000, thM:1500, proMin1:true, simple033:true, stadium2:true },
-    concepts: { cLockConfirmed:true, c0MetroFirst:true, c1Fri:true, c3Cluster:true, c4RegionRelay:true },
+    concepts: { cLockConfirmed:true, c0MetroFirst:true, c1Fri:true, c1MonSoft:true, c3Cluster:true, c4RegionRelay:true },
     teams: [
       { id:'A', name:'취약 A조', weight:100, offDays:[], prefRegions:[] },
       { id:'B', name:'취약 B조', weight:100, offDays:[], prefRegions:[] },
@@ -635,9 +659,15 @@ function loadState() {
       if (typeof state.concepts.c0MetroFirst === 'undefined') state.concepts.c0MetroFirst = true;
       if (typeof state.concepts.c4RegionRelay === 'undefined') state.concepts.c4RegionRelay = true;
       if (typeof state.concepts.cLockConfirmed === 'undefined') state.concepts.cLockConfirmed = true;
+      if (typeof state.concepts.c1MonSoft === 'undefined') state.concepts.c1MonSoft = true;
       if (!state.snapshots) state.snapshots = [];
       Object.keys(state.seasons).forEach(k => {
         if (!state.seasons[k].outsource) state.seasons[k].outsource = defaultSeasonData(k).outsource;
+        if (typeof state.seasons[k].outsource.xl2Day === 'undefined') {
+          state.seasons[k].outsource.xl2Day = true;
+          state.seasons[k].outsource.xl2DayTh = 30000;
+          state.seasons[k].outsource.staffJoinDefault = '1';
+        }
       });
       return;
     }
@@ -783,13 +813,21 @@ function calcBaseEffort(f, r) {
   return d;
 }
 
-function getEffort(facId, forOutsource) {
+function isOutsourceXL2Day(f, outCfg) {
+  const cfg = outCfg || curSeason().outsource;
+  return !!(cfg && cfg.enabled && cfg.xl2Day && f && f.area >= (cfg.xl2DayTh || 30000));
+}
+
+function getEffort(facId, forOutsource, customOutCfg) {
   const f = RAW_FACILITIES.find(x => x.id === facId);
-  const outCfg = curSeason().outsource;
+  const outCfg = customOutCfg || curSeason().outsource;
   const isOut = (typeof forOutsource === 'boolean') ? forOutsource : (f ? isOutsourceTarget(f, outCfg) : false);
   const m = state.masterEffort[facId];
   if (m && m.manual && typeof m.days === 'number') return m.days;
-  if (isOut && outCfg && outCfg.enabled) return Number(outCfg.effort) || 0.5;
+  if (isOut && outCfg && outCfg.enabled) {
+    if (isOutsourceXL2Day(f, outCfg)) return 2.0; // 용역사 2일(시설/소방), 직원은 그중 1일 선택 참여
+    return Number(outCfg.effort) || 1.0;
+  }
   if (m && typeof m.days === 'number') return m.days;
   return f ? calcBaseEffort(f, state.rules) : 0.5;
 }
@@ -967,7 +1005,8 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       return {
         ...f,
         isOut,
-        days: getEffort(f.id, isOut),
+        isXL2: isOut && isOutsourceXL2Day(f, outCfg),
+        days: getEffort(f.id, isOut, outCfg),
         metroRank: f.sido === '서울' ? 0 : (METRO_SIDO.has(f.sido) ? 1 : 2),
         regRank: REGION_BLOCK[f.sido] ?? 9
       };
@@ -1000,90 +1039,120 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
   selfList = orderList(selfList, concepts.c0MetroFirst, concepts.c4RegionRelay, concepts.c3Cluster);
   outList = orderList(outList, true, true, true);
 
-  const candDates = [];
+  const allCandDates = [];
   let cur = startDateStr;
   for (let i = 0; i < 270; i++) {
     const dow = getDow(cur);
-    if (dow >= 1 && dow <= 5 && !state.blockedDates.includes(cur) && !sandwichSet.has(cur)) candDates.push(cur);
+    if (dow >= 1 && dow <= 5 && !state.blockedDates.includes(cur) && !sandwichSet.has(cur)) allCandDates.push(cur);
     cur = addDays(cur, 1);
   }
 
-  // PHASE 2: Outsource window
-  if (outCfg.enabled && outList.length > 0) {
-    const outDates = candDates.filter(d => d >= outCfg.startDate);
-    for (const f of outList) {
-      const sortedOut = [...outTeams].sort((a,b) => teamTotal[a.id] - teamTotal[b.id]);
+  // Helper to run placement with a given set of allowed Mondays
+  function runPass(allowedMondaysSet) {
+    const pAssigns = JSON.parse(JSON.stringify(assigns));
+    const pLoad = JSON.parse(JSON.stringify(load));
+    const pTotal = JSON.parse(JSON.stringify(teamTotal));
+    let pLast = lastDate;
+    let pOutEnd = outEndDate;
+
+    const isMonBlocked = (d) => concepts.c1MonSoft && getDow(d) === 1 && !allowedMondaysSet.has(d);
+
+    // PHASE 2: Outsource window
+    if (outCfg.enabled && outList.length > 0) {
+      const outDates = allCandDates.filter(d => d >= outCfg.startDate && !isMonBlocked(d));
+      let xlIdx = 0;
+      for (const f of outList) {
+        const sortedOut = [...outTeams].sort((a,b) => pTotal[a.id] - pTotal[b.id]);
+        let placed = false;
+        for (const d of outDates) {
+          for (const t of sortedOut) {
+            if (isDateBlockedForTeam(d, t, concepts, sandwichSet)) continue;
+            const u1 = pLoad[t.id][d] || 0;
+            if (f.days >= 2.0) {
+              const d2 = addDays(d, 1);
+              if (isDateBlockedForTeam(d2, t, concepts, sandwichSet) || isMonBlocked(d2)) continue;
+              if (u1 === 0 && (pLoad[t.id][d2] || 0) === 0) {
+                const sDay = f.isXL2 ? (outCfg.staffJoinDefault === 'alt' ? ((xlIdx++ % 2) + 1) : Number(outCfg.staffJoinDefault || 1)) : 0;
+                pAssigns[f.id] = { teamId: t.id, date: d, isOutsource: true, staffDay: sDay };
+                pLoad[t.id][d] = 1; pLoad[t.id][d2] = 1; pTotal[t.id] += 2;
+                if (d2 > pOutEnd) pOutEnd = d2;
+                if (d2 > pLast) pLast = d2;
+                placed = true; break;
+              }
+            } else if (u1 + f.days <= 1.05) {
+              pAssigns[f.id] = { teamId: t.id, date: d, isOutsource: true };
+              pLoad[t.id][d] = +(u1 + f.days).toFixed(2);
+              pTotal[t.id] += f.days;
+              if (d > pOutEnd) pOutEnd = d;
+              if (d > pLast) pLast = d;
+              placed = true; break;
+            }
+          }
+          if (placed) break;
+        }
+      }
+    }
+
+    // PHASE 1 & 3: Self-inspection
+    const selfDates = allCandDates.filter(d => {
+      if (isMonBlocked(d)) return false;
+      if (outCfg.enabled && pOutEnd && d >= outCfg.startDate && d <= pOutEnd) return false;
+      return true;
+    });
+
+    for (const f of selfList) {
+      const minNorm = Math.min(...teams.map(t => pTotal[t.id] / (t.weight || 100)));
+      const sortedTeams = [...teams].sort((a, b) => {
+        const nA = pTotal[a.id] / (a.weight || 100);
+        const nB = pTotal[b.id] / (b.weight || 100);
+        const prefA = matchesPref(f, a) && (nA - minNorm < 3.2) ? -0.35 : 0;
+        const prefB = matchesPref(f, b) && (nB - minNorm < 3.2) ? -0.35 : 0;
+        return (nA + prefA) - (nB + prefB);
+      });
+
       let placed = false;
-      for (const d of outDates) {
-        for (const t of sortedOut) {
+      for (const d of selfDates) {
+        for (const t of sortedTeams) {
           if (isDateBlockedForTeam(d, t, concepts, sandwichSet)) continue;
-          const u1 = load[t.id][d] || 0;
+          const u1 = pLoad[t.id][d] || 0;
           if (f.days >= 2.0) {
             const d2 = addDays(d, 1);
-            if (isDateBlockedForTeam(d2, t, concepts, sandwichSet)) continue;
-            if (u1 === 0 && (load[t.id][d2] || 0) === 0) {
-              assigns[f.id] = { teamId: t.id, date: d, isOutsource: true };
-              load[t.id][d] = 1; load[t.id][d2] = 1; teamTotal[t.id] += 2;
-              if (d2 > outEndDate) outEndDate = d2;
-              if (d2 > lastDate) lastDate = d2;
+            if (isDateBlockedForTeam(d2, t, concepts, sandwichSet) || isMonBlocked(d2)) continue;
+            if (outCfg.enabled && pOutEnd && d2 >= outCfg.startDate && d2 <= pOutEnd) continue;
+            if (u1 === 0 && (pLoad[t.id][d2] || 0) === 0) {
+              pAssigns[f.id] = { teamId: t.id, date: d, isOutsource: false };
+              pLoad[t.id][d] = 1; pLoad[t.id][d2] = 1; pTotal[t.id] += 2;
+              if (d2 > pLast) pLast = d2;
               placed = true; break;
             }
           } else if (u1 + f.days <= 1.05) {
-            assigns[f.id] = { teamId: t.id, date: d, isOutsource: true };
-            load[t.id][d] = +(u1 + f.days).toFixed(2);
-            teamTotal[t.id] += f.days;
-            if (d > outEndDate) outEndDate = d;
-            if (d > lastDate) lastDate = d;
+            pAssigns[f.id] = { teamId: t.id, date: d, isOutsource: false };
+            pLoad[t.id][d] = +(u1 + f.days).toFixed(2);
+            pTotal[t.id] += f.days;
+            if (d > pLast) pLast = d;
             placed = true; break;
           }
         }
         if (placed) break;
       }
     }
+    return { pAssigns, pLast, pOutEnd };
   }
 
-  // PHASE 1 & 3: Self-inspection
-  const selfDates = candDates.filter(d => {
-    if (outCfg.enabled && outEndDate && d >= outCfg.startDate && d <= outEndDate) return false;
-    return true;
-  });
-
-  for (const f of selfList) {
-    const minNorm = Math.min(...teams.map(t => teamTotal[t.id] / (t.weight || 100)));
-    const sortedTeams = [...teams].sort((a, b) => {
-      const nA = teamTotal[a.id] / (a.weight || 100);
-      const nB = teamTotal[b.id] / (b.weight || 100);
-      const prefA = matchesPref(f, a) && (nA - minNorm < 3.2) ? -0.35 : 0;
-      const prefB = matchesPref(f, b) && (nB - minNorm < 3.2) ? -0.35 : 0;
-      return (nA + prefA) - (nB + prefB);
-    });
-
-    let placed = false;
-    for (const d of selfDates) {
-      for (const t of sortedTeams) {
-        if (isDateBlockedForTeam(d, t, concepts, sandwichSet)) continue;
-        const u1 = load[t.id][d] || 0;
-        if (f.days >= 2.0) {
-          const d2 = addDays(d, 1);
-          if (isDateBlockedForTeam(d2, t, concepts, sandwichSet)) continue;
-          if (outCfg.enabled && outEndDate && d2 >= outCfg.startDate && d2 <= outEndDate) continue;
-          if (u1 === 0 && (load[t.id][d2] || 0) === 0) {
-            assigns[f.id] = { teamId: t.id, date: d, isOutsource: false };
-            load[t.id][d] = 1; load[t.id][d2] = 1; teamTotal[t.id] += 2;
-            if (d2 > lastDate) lastDate = d2;
-            placed = true; break;
-          }
-        } else if (u1 + f.days <= 1.05) {
-          assigns[f.id] = { teamId: t.id, date: d, isOutsource: false };
-          load[t.id][d] = +(u1 + f.days).toFixed(2);
-          teamTotal[t.id] += f.days;
-          if (d > lastDate) lastDate = d;
-          placed = true; break;
-        }
-      }
-      if (placed) break;
+  // Try Tue-Thu first; if c1MonSoft is ON and pLast > sd.endDate, progressively unlock trailing Mondays before sd.endDate
+  let allowedMons = new Set();
+  let finalRun = runPass(allowedMons);
+  if (concepts.c1MonSoft && finalRun.pLast > sd.endDate) {
+    const trailingMons = allCandDates.filter(d => getDow(d) === 1 && d <= sd.endDate).reverse();
+    for (const mon of trailingMons) {
+      allowedMons.add(mon);
+      finalRun = runPass(allowedMons);
+      if (finalRun.pLast <= sd.endDate) break;
     }
   }
+  Object.assign(assigns, finalRun.pAssigns);
+  lastDate = finalRun.pLast;
+  outEndDate = finalRun.pOutEnd;
 
   let overnights = 0;
   [...teams, ...outTeams].forEach(t => {
@@ -1158,10 +1227,11 @@ function getCellItems(teamId, dateStr) {
     if (a.teamId !== teamId) continue;
     const fid = Number(fidStr);
     const eff = getEffort(fid, a.isOutsource);
+    const sDay = a.staffDay || 0;
     if (a.date === dateStr) {
-      items.push({ fid, part: eff >= 2.0 ? 1 : 0, eff: eff >= 2.0 ? 1.0 : eff, isOut: !!a.isOutsource });
+      items.push({ fid, part: eff >= 2.0 ? 1 : 0, eff: eff >= 2.0 ? 1.0 : eff, isOut: !!a.isOutsource, staffDay: sDay });
     } else if (eff >= 2.0 && addDays(a.date, 1) === dateStr) {
-      items.push({ fid, part: 2, eff: 1.0, isOut: !!a.isOutsource });
+      items.push({ fid, part: 2, eff: 1.0, isOut: !!a.isOutsource, staffDay: sDay });
     }
   }
   return items;
@@ -1259,7 +1329,7 @@ function renderCalendar() {
           html += `<td class="${reason.includes('샌드위치')?'sandwich-cell':'blocked-cell'}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" onclick="onTapCell('${ot.id}','${d}',true)" ondrop="onDropCell(event,'${ot.id}','${d}',true)"><div>${d.slice(8)}일</div><div style="margin-top:4px;">${reason}</div></td>`;
           return;
         }
-        let inner = `<div class="cell-top"><span>${d.slice(5)}</span>${daySum>0?`<span class="day-sum ${daySum>1.05?'over':''}">${daySum.toFixed(2).replace(/\.00$/,'')}일</span>`:''}</div>`;
+        let inner = `<div class="cell-top"><span>${d.slice(5)}</span>${daySum>0?`<span class="day-sum ${daySum>1.05?'over':''}">${daySum.toFixed(2).replace(/\.00$/,'')}일</span>`:(state.concepts.c1MonSoft && dow===1 ? '<span style="color:#0369a1;font-weight:700;">월 내근</span>' : '')}</div>`;
         inner += renderCellPills(items, sd, q, ot);
         html += `<td class="out-row ${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" onclick="onTapCell('${ot.id}','${d}',true)" ondrop="onDropCell(event,'${ot.id}','${d}',true)">${inner}</td>`;
       });
@@ -1286,7 +1356,7 @@ function renderCalendar() {
           return;
         }
 
-        let inner = `<div class="cell-top"><span>${d.slice(5)}</span>${daySum>0?`<span class="day-sum ${daySum>1.05?'over':''}">${daySum.toFixed(2).replace(/\.00$/,'')}일</span>`:''}</div>`;
+        let inner = `<div class="cell-top"><span>${d.slice(5)}</span>${daySum>0?`<span class="day-sum ${daySum>1.05?'over':''}">${daySum.toFixed(2).replace(/\.00$/,'')}일</span>`:(state.concepts.c1MonSoft && dow===1 ? '<span style="color:#0369a1;font-weight:700;">월 내근</span>' : '')}</div>`;
         inner += renderCellPills(items, sd, q, t);
         html += `<td class="${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" onclick="onTapCell('${t.id}','${d}',false)" ondrop="onDropCell(event,'${t.id}','${d}',false)">${inner}</td>`;
       });
@@ -1319,17 +1389,21 @@ function renderCellPills(items, sd, q, team) {
     const st = sd.statuses[f.id] || '초안';
     const match = q && (f.name.toLowerCase().includes(q) || f.sido.includes(q) || f.sigungu.includes(q));
     const prefHit = !team.isOut && matchesPref(f, team);
+    const isOutOnly = it.isOut && it.part > 0 && it.staffDay > 0 && it.part !== it.staffDay;
+    const isStaffJoin = it.isOut && it.part > 0 && it.staffDay > 0 && it.part === it.staffDay;
     const cls = [
       'fac-pill',
       it.part===1 ? 'two-d1' : (it.part===2 ? 'two-d2' : ''),
       it.isOut ? 'is-out' : '',
+      isOutOnly ? 'out-only' : '',
       match ? 'hl-match' : '',
       st==='완료' ? 'done' : ''
     ].join(' ');
     const label = it.part===1 ? `${f.name} [1/2▶]` : (it.part===2 ? `◀ ${f.name} [2/2]` : f.name);
+    const outBadge = isStaffJoin ? '<span class="tag-mini tag-staff">체시법</span>' : (isOutOnly ? '<span class="tag-mini tag-only">용역단독</span>' : (it.isOut ? '<span class="tag-mini tag-out">용역</span>' : ''));
     return `<div class="${cls}" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+getEffort(f.id,it.isOut)+'일)')}">
       <i class="dot dot-${st}"></i>
-      ${it.isOut ? '<span class="tag-mini tag-out">용역</span>' : ''}
+      ${outBadge}
       ${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}
       <span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
     </div>`;
@@ -1469,6 +1543,14 @@ function openFacModal(fid) {
         <option value="force_self" ${ov==='force_self'?'selected':''}>🏢 강제 자체점검으로 지정</option>
       </select>
     </div>
+    ${(isOut && eff >= 2.0) ? `
+    <div class="form-row" style="background:#eff6ff;padding:8px;border-radius:7px;">
+      <label style="color:#1e40af;">체시법 직원 참여일</label>
+      <select id="fmStaffDay">
+        <option value="1" ${(a?.staffDay||1)===1?'selected':''}>1일차 참여 (2일차 용역단독)</option>
+        <option value="2" ${(a?.staffDay||1)===2?'selected':''}>2일차 참여 (1일차 용역단독)</option>
+      </select>
+    </div>` : ''}
     <div class="form-row">
       <label>공문·진행 상태</label>
       <select id="fmStatus">
@@ -1517,7 +1599,8 @@ function saveFacModal(fid) {
   if (ov === 'auto') delete state.outOverrides[fid];
   else state.outOverrides[fid] = ov;
 
-  if (tId && dt) sd.assignments[fid] = { teamId: tId, date: dt, isOutsource: tId.startsWith('O') };
+  const sDayEl = document.getElementById('fmStaffDay');
+  if (tId && dt) sd.assignments[fid] = { teamId: tId, date: dt, isOutsource: tId.startsWith('O'), staffDay: sDayEl ? Number(sDayEl.value) : (sd.assignments[fid]?.staffDay || 0) };
   else delete sd.assignments[fid];
 
   sd.statuses[fid] = st;
@@ -1905,6 +1988,7 @@ function openSettings(tabIdx) {
   document.getElementById('cfgEndDate').value = curSeason().endDate;
   document.getElementById('c0MetroFirst').checked = !!state.concepts.c0MetroFirst;
   document.getElementById('c1Fri').checked = state.concepts.c1Fri;
+  document.getElementById('c1MonSoft').checked = state.concepts.c1MonSoft !== false;
   document.getElementById('cLockConfirmed').checked = state.concepts.cLockConfirmed !== false;
   document.getElementById('c3Cluster').checked = state.concepts.c3Cluster;
   document.getElementById('c4RegionRelay').checked = state.concepts.c4RegionRelay !== false;
@@ -1923,6 +2007,9 @@ function openSettings(tabIdx) {
   document.getElementById('outIncArea').checked = !!out.incArea;
   document.getElementById('outAreaTh').value = out.areaTh || 30000;
   document.getElementById('outIncPro').checked = !!out.incPro;
+  document.getElementById('outXL2Day').checked = out.xl2Day !== false;
+  document.getElementById('outXL2DayTh').value = out.xl2DayTh || 30000;
+  document.getElementById('outStaffJoinDefault').value = out.staffJoinDefault || '1';
   previewOutsource();
 
   switchSetTab(tabIdx, document.querySelectorAll('.mtab')[tabIdx]);
@@ -1975,6 +2062,7 @@ function compareConcept2() {
   const base = {
     c0MetroFirst: document.getElementById('c0MetroFirst').checked,
     c1Fri: document.getElementById('c1Fri').checked,
+    c1MonSoft: document.getElementById('c1MonSoft').checked,
     c3Cluster: document.getElementById('c3Cluster').checked,
     c4RegionRelay: document.getElementById('c4RegionRelay').checked
   };
@@ -2017,6 +2105,7 @@ function runAutoScheduleFromUI() {
     cLockConfirmed: document.getElementById('cLockConfirmed').checked,
     c0MetroFirst: document.getElementById('c0MetroFirst').checked,
     c1Fri: document.getElementById('c1Fri').checked,
+    c1MonSoft: document.getElementById('c1MonSoft').checked,
     c3Cluster: document.getElementById('c3Cluster').checked,
     c4RegionRelay: document.getElementById('c4RegionRelay').checked
   };
@@ -2124,6 +2213,9 @@ function readOutInputs() {
     incArea: document.getElementById('outIncArea').checked,
     areaTh: Number(document.getElementById('outAreaTh').value) || 30000,
     incPro: document.getElementById('outIncPro').checked,
+    xl2Day: document.getElementById('outXL2Day').checked,
+    xl2DayTh: Number(document.getElementById('outXL2DayTh').value) || 30000,
+    staffJoinDefault: document.getElementById('outStaffJoinDefault').value || '1',
     endDate: curSeason().outsource.endDate || ''
   };
 }
