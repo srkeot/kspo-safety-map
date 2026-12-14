@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v8.0)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6fa;--card:#ffffff;--border:#e2e8f0;--text:#0f172a;--muted:#64748b;
+  --primary:#1d4ed8;--primary-soft:#eff6ff;--accent:#7c3aed;--danger:#dc2626;
+  --warn:#d97706;--ok:#059669;--radius:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Malgun Gothic","Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;line-height:1.45;}
+button{cursor:pointer;border:1px solid var(--border);background:#fff;color:var(--text);border-radius:7px;padding:6px 11px;font-size:12px;font-weight:600;transition:.15s;}
+button:hover{background:#f8fafc;border-color:#cbd5e1;}
+button.primary{background:var(--primary);color:#fff;border-color:var(--primary);}
+button.primary:hover{background:#1e40af;}
+button.accent{background:var(--accent);color:#fff;border-color:var(--accent);}
+button.accent:hover{background:#6d28d9;}
+button.ok{background:var(--ok);color:#fff;border-color:var(--ok);}
+button.danger{background:#fee2e2;color:#b91c1c;border-color:#fecaca;}
+button:disabled{opacity:.45;cursor:not-allowed;}
+input,select,textarea{border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:12px;color:var(--text);background:#fff;}
+input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:var(--primary);}
+
+/* Header */
+.topbar{position:sticky;top:0;z-index:40;background:#0f172a;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand h1{font-size:15px;font-weight:800;letter-spacing:-.3px;}
+.brand .badge{background:#2563eb;font-size:11px;padding:2px 7px;border-radius:99px;font-weight:700;}
+.top-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.top-controls select,.top-controls input{background:#1e293b;color:#fff;border-color:#334155;}
+.top-controls button{background:#1e293b;color:#e2e8f0;border-color:#334155;}
+.top-controls button:hover{background:#334155;}
+.top-controls button.hl{background:#2563eb;color:#fff;border-color:#3b82f6;}
+.top-controls button.xls{background:#059669;color:#fff;border-color:#10b981;}
+.top-controls button.mob{background:#7c3aed;color:#fff;border-color:#8b5cf6;}
+
+/* Tabs */
+.navtabs{background:#fff;border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.tabs-left{display:flex;gap:4px;overflow-x:auto;}
+.tab-btn{border:none;border-bottom:3px solid transparent;border-radius:0;padding:11px 14px;font-size:13px;font-weight:700;color:var(--muted);background:transparent;}
+.tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);}
+.kpi-strip{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted);padding:6px 0;}
+.kpi-strip b{color:var(--text);}
+.warn-pill{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px;}
+
+/* Container */
+.main{padding:14px 16px;max-width:1700px;margin:0 auto;}
+.panel{display:none;}
+.panel.active{display:block;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.03);}
+
+/* Toolbar */
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
+.toolbar-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.month-pills{display:flex;gap:4px;flex-wrap:wrap;}
+.m-pill{padding:5px 11px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid var(--border);background:#fff;color:var(--muted);}
+.m-pill.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+
+/* Calendar Grid */
+.cal-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:#fff;}
+table.cal{width:100%;border-collapse:collapse;min-width:980px;table-layout:fixed;}
+table.cal th{background:#f8fafc;border:1px solid var(--border);padding:7px 6px;font-size:12px;font-weight:700;color:#334155;text-align:center;}
+table.cal td{border:1px solid var(--border);vertical-align:top;padding:5px;min-height:82px;background:#fff;}
+table.cal td.team-col{width:118px;background:#f8fafc;font-weight:700;text-align:center;vertical-align:middle;}
+table.cal td.nat-row{background:#fefce8;}
+table.cal td.blocked-cell{background:#f1f5f9;color:#94a3b8;text-align:center;vertical-align:middle;font-size:11px;}
+table.cal td.fri-cell{background:#fafafa;}
+table.cal td.drag-over{background:#dbeafe !important;outline:2px dashed var(--primary);}
+.week-hdr td{background:#e2e8f0 !important;font-weight:800;font-size:11px;color:#1e293b;padding:4px 8px !important;text-align:left !important;}
+.cell-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:10px;color:var(--muted);}
+.day-sum{font-weight:700;padding:1px 5px;border-radius:4px;background:#f1f5f9;color:#334155;}
+.day-sum.over{background:#fee2e2;color:#b91c1c;}
+
+/* Facility Pill */
+.fac-pill{
+  display:flex;align-items:center;gap:4px;padding:3px 6px;margin-bottom:3px;border-radius:5px;
+  font-size:11px;font-weight:600;border:1px solid #cbd5e1;background:#fff;cursor:grab;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:.12s;
+}
+.fac-pill:hover{border-color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,.08);}
+.fac-pill.two-d1{background:#eff6ff;border-color:#60a5fa;border-right:3px solid #2563eb;}
+.fac-pill.two-d2{background:#eff6ff;border-color:#60a5fa;border-left:3px solid #2563eb;}
+.fac-pill.hl-match{background:#fef08a !important;border-color:#ca8a04 !important;box-shadow:0 0 0 2px #facc15;}
+.fac-pill.done{opacity:.65;text-decoration:line-through;}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;display:inline-block;}
+.dot-초안{background:#94a3b8;}
+.dot-협의중{background:#3b82f6;}
+.dot-공문발송{background:#f97316;}
+.dot-완료{background:#10b981;}
+.reg-badge{display:inline-block;padding:3px 7px;border-radius:5px;background:#eef2ff;color:#3730a3;font-weight:700;font-size:11px;margin-bottom:3px;}
+.nat-pill{background:#fef9c3;border:1px solid #fde047;color:#854d0e;padding:3px 6px;border-radius:5px;font-size:11px;font-weight:700;margin-bottom:3px;}
+
+/* Unassigned Tray */
+.tray{display:flex;flex-wrap:wrap;gap:5px;max-height:110px;overflow-y:auto;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;margin-top:8px;}
+
+/* Map */
+.map-layout{display:grid;grid-template-columns:1fr 340px;gap:12px;}
+@media(max-width:960px){.map-layout{grid-template-columns:1fr;}}
+#mapBox{height:580px;border-radius:var(--radius);border:1px solid var(--border);position:relative;overflow:hidden;}
+.chip-bar{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;}
+.chip{padding:4px 9px;border-radius:99px;font-size:11px;font-weight:700;border:1px solid var(--border);background:#fff;color:var(--muted);}
+.chip.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+.map-banner{background:#fefce8;border:1px solid #fde047;color:#854d0e;padding:8px 12px;border-radius:8px;margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;}
+.map-banner.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;}
+.fac-list-side{height:580px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);background:#fff;padding:8px;}
+.side-item{padding:8px;border-bottom:1px solid #f1f5f9;cursor:pointer;border-radius:6px;}
+.side-item:hover{background:#f8fafc;}
+
+/* Analytics */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px;}
+@media(max-width:800px){.grid-2,.grid-4{grid-template-columns:1fr;}}
+.stat-box{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:12px;}
+.stat-box .lbl{font-size:11px;color:var(--muted);font-weight:700;}
+.stat-box .val{font-size:22px;font-weight:800;margin-top:4px;}
+table.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+table.tbl th,table.tbl td{border-bottom:1px solid var(--border);padding:8px 6px;text-align:center;}
+table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
+.bar-bg{height:10px;background:#e2e8f0;border-radius:99px;overflow:hidden;}
+.bar-fill{height:100%;background:var(--primary);border-radius:99px;}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100;display:none;align-items:center;justify-content:center;padding:14px;}
+.modal-bg.open{display:flex;}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:780px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 40px rgba(0,0,0,.25);}
+.modal-hdr{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff;z-index:5;}
+.modal-body{padding:16px;}
+.modal-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;}
+.mtab{border:none;border-bottom:2px solid transparent;border-radius:0;padding:8px 12px;font-weight:700;color:var(--muted);}
+.mtab.active{color:var(--primary);border-bottom-color:var(--primary);}
+.form-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;}
+.form-row label{font-weight:700;min-width:110px;font-size:12px;}
+.ab-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+@media(max-width:640px){.ab-grid{grid-template-columns:1fr;}}
+.ab-card{border:1px solid var(--border);border-radius:8px;padding:12px;background:#f8fafc;}
+
+/* Mobile Field View */
+.mob-wrap{max-width:520px;margin:0 auto;}
+.mob-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.05);}
+
+.toast{position:fixed;bottom:18px;right:18px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:8px;font-size:12px;font-weight:700;z-index:200;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;}
+.toast.show{opacity:1;transform:translateY(0);}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
+    <span class="badge">v8.0 실전배포</span>
+  </div>
+  <div class="top-controls">
+    <select id="seasonSel" title="점검 회차 선택">
+      <option value="27상">2027년 상반기 (1회차)</option>
+      <option value="27하">2027년 하반기 (2회차)</option>
+      <option value="28상">2028년 상반기 (3회차)</option>
+      <option value="28하">2028년 하반기 (4회차)</option>
+    </select>
+    <input id="editorName" type="text" value="김상현" style="width:78px" title="수정자 이름" placeholder="수정자" />
+    <button id="undoBtn" onclick="undo()" title="실행 취소 (Ctrl+Z)" disabled>↩ 되돌리기</button>
+    <button class="mob" id="mobToggleBtn" onclick="toggleMobileView()">📱 모바일 뷰</button>
+    <button class="xls" onclick="exportExcel()">📥 엑셀(.xlsx)</button>
+    <button onclick="exportJSON()" title="데이터 백업 저장">💾 백업</button>
+    <button onclick="document.getElementById('jsonIn').click()" title="백업 불러오기">📂 복원</button>
+    <input id="jsonIn" type="file" accept=".json" style="display:none" onchange="importJSON(event)" />
+    <button class="hl" onclick="openSettings(0)">⚙️ 초안 생성 · 설정</button>
+  </div>
+</header>
+
+<nav class="navtabs" id="mainNav">
+  <div class="tabs-left">
+    <button class="tab-btn active" onclick="switchTab('cal',this)">1. 📅 월간 일정표</button>
+    <button class="tab-btn" onclick="switchTab('map',this)">2. 🗺️ 전국 지도 (350)</button>
+    <button class="tab-btn" onclick="switchTab('ana',this)">3. 📊 점검 분석</button>
+    <button class="tab-btn" onclick="switchTab('log',this)">4. 📝 변동이력</button>
+  </div>
+  <div class="kpi-strip" id="kpiStrip"></div>
+</nav>
+
+<main class="main">
+  <!-- 1. CALENDAR -->
+  <section id="panel-cal" class="panel active">
+    <div class="toolbar">
+      <div class="month-pills" id="monthPills"></div>
+      <div class="toolbar-group">
+        <input id="calSearch" type="text" placeholder="🔍 시설명·지역 검색 하이라이트..." style="width:200px" oninput="renderCalendar()" />
+        <button id="viewModeBtn" onclick="toggleCalMode()">📋 시설명 보기</button>
+        <button onclick="openSettings(1)">⚡ 자동배치 / A·B 비교</button>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:6px;display:flex;gap:12px;flex-wrap:wrap;">
+      <span><i class="dot dot-초안"></i> 초안</span>
+      <span><i class="dot dot-협의중"></i> 협의중</span>
+      <span><i class="dot dot-공문발송"></i> 공문발송(이동 시 경고)</span>
+      <span><i class="dot dot-완료"></i> 완료</span>
+      <span>💡 시설 클릭: 공수보정·인수인계·대체추천 | 드래그: 날짜/조 이동 | 2.0일 시설은 연속 2칸 점유</span>
+    </div>
+    <div class="cal-wrap" id="calWrap"></div>
+    <div class="card" style="margin-top:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b id="unassignedTitle">미배정 시설 (0개소)</b>
+        <span style="font-size:11px;color:var(--muted)">미배정 시설을 위 달력 칸으로 끌어다 놓을 수 있습니다.</span>
+      </div>
+      <div class="tray" id="unassignedTray"></div>
+    </div>
+  </section>
+
+  <!-- 2. MAP -->
+  <section id="panel-map" class="panel">
+    <div id="mapBanner" class="map-banner">지도 엔진 초기화 중...</div>
+    <div class="toolbar">
+      <div class="chip-bar" id="sidoChips"></div>
+      <div class="toolbar-group">
+        <select id="mapFilterTeam" onchange="renderMapMarkers()"><option value="ALL">전체 조</option></select>
+        <select id="mapFilterStatus" onchange="renderMapMarkers()">
+          <option value="ALL">전체 상태</option>
+          <option value="초안">초안</option><option value="협의중">협의중</option>
+          <option value="공문발송">공문발송</option><option value="완료">완료</option>
+        </select>
+        <input id="mapSearch" type="text" placeholder="🔍 지도 시설 검색" oninput="renderMapMarkers()" style="width:150px" />
+      </div>
+    </div>
+    <div class="map-layout">
+      <div id="mapBox"></div>
+      <div class="fac-list-side" id="mapSideList"></div>
+    </div>
+  </section>
+
+  <!-- 3. ANALYTICS -->
+  <section id="panel-ana" class="panel">
+    <div class="grid-4" id="anaCards"></div>
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-bottom:10px;font-size:14px;">👥 조별 출장·지방숙박 형평성</h3>
+        <table class="tbl" id="teamFairTable"></table>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:10px;font-size:14px;">📆 월별 업무 부하 (출장일수 · 숙박)</h3>
+        <div id="monthlyLoadChart"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px;font-size:14px;">🗺️ 광역지자체(시도)별 배정 및 완료 현황</h3>
+      <div id="sidoProgressGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;"></div>
+    </div>
+  </section>
+
+  <!-- 4. LOG -->
+  <section id="panel-log" class="panel">
+    <div class="card">
+      <div class="toolbar">
+        <h3 style="font-size:14px;">📝 일정 변동 및 실측 공수 보정 이력</h3>
+        <button class="danger" onclick="clearLogs()">이력 비우기</button>
+      </div>
+      <table class="tbl" id="logTable"></table>
+    </div>
+  </section>
+
+  <!-- MOBILE FIELD VIEW -->
+  <section id="panel-mob" class="panel">
+    <div class="mob-wrap">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="font-size:15px;">📱 현장 출장 간편 뷰</h3>
+          <button onclick="toggleMobileView()">🖥️ PC 달력으로</button>
+        </div>
+        <div class="form-row">
+          <select id="mobTeam" onchange="renderMobileView()" style="flex:1"></select>
+          <input id="mobDate" type="date" onchange="renderMobileView()" style="flex:1" />
+        </div>
+      </div>
+      <div id="mobList"></div>
+    </div>
+  </section>
+</main>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h3>⚙️ 초안 생성 · 공수 기준 · 조 편성 설정</h3>
+      <button onclick="closeModal('settingsModal')">✕ 닫기</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-tabs">
+        <button class="mtab active" onclick="switchSetTab(0,this)">1. ⚖️ 공수 기준 설정</button>
+        <button class="mtab" onclick="switchSetTab(1,this)">2. ⚡ 일정 컨셉 · 시작일 · A/B 비교</button>
+        <button class="mtab" onclick="switchSetTab(2,this)">3. 👥 조 편성 · 불가일 · 국가조</button>
+      </div>
+
+      <!-- Set Tab 0: Effort Rules -->
+      <div id="setTab0">
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">연면적(㎡) 기준을 직접 입력하면 350개소 분포와 총 공수가 실시간 계산됩니다.</p>
+        <div class="form-row">
+          <label>초대형 (2.0일) ≥</label>
+          <input id="thXL" type="number" step="1000" oninput="previewEffort()" style="width:110px" /> ㎡
+        </div>
+        <div class="form-row">
+          <label>대형 (1.0일) ≥</label>
+          <input id="thL" type="number" step="1000" oninput="previewEffort()" style="width:110px" /> ㎡
+        </div>
+        <div class="form-row">
+          <label>중형 (0.5일) ≥</label>
+          <input id="thM" type="number" step="500" oninput="previewEffort()" style="width:110px" /> ㎡ (미만은 소형 0.33일)
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0;background:#f8fafc;padding:10px;border-radius:8px;">
+          <label><input type="checkbox" id="optProMin1" onchange="previewEffort()" /> 프로스포츠 시설은 최소 1.0일 이상 적용</label>
+          <label><input type="checkbox" id="optSimple033" onchange="previewEffort()" /> 간이종목(게이트볼·국궁·테니스 등)은 0.33일 적용</label>
+          <label><input type="checkbox" id="optStadium2" onchange="previewEffort()" /> 월드컵경기장·대형 야구장은 초대형(2.0일) 적용</label>
+          <label style="color:#7c3aed;font-weight:700;"><input type="checkbox" id="optOutsourceXL" onchange="previewEffort()" /> 초대형 시설 일괄 일부용역(체시법 단독 0.5일) 전환</label>
+          <label><input type="checkbox" id="optKeepManual" checked /> 현장에서 수동 보정한 시설의 공수는 유지</label>
+        </div>
+        <div id="effortPreview" class="card" style="background:#eff6ff;border-color:#bfdbfe;"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button class="ok" onclick="applyEffortRules(false)">✅ 350개소 공수 일괄 적용</button>
+          <button class="primary" onclick="applyEffortRules(true)">✨ 공수 적용 + 일정 자동재배치</button>
+        </div>
+      </div>
+
+      <!-- Set Tab 1: Concepts & Start Date -->
+      <div id="setTab1" style="display:none;">
+        <div class="form-row">
+          <label>점검 시작일</label>
+          <input id="cfgStartDate" type="date" />
+          <label style="min-width:90px;margin-left:10px;">목표 마감일</label>
+          <input id="cfgEndDate" type="date" />
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0;background:#f8fafc;padding:12px;border-radius:8px;">
+          <label><input type="checkbox" id="c1Fri" checked /> <b>[컨셉 1] 금요일 내근 원칙:</b> 월~목 현장점검, 금요일은 사무실 복귀/보고서 작성</label>
+          <label><input type="checkbox" id="c2Season" checked /> <b>[컨셉 2] 프로시즌·동절기 회피:</b> 동계 실내프로(KBL·KOVO) 후반 배치, 하계 실외(KBO·K리그) 조기 배치, 2월 혹한기 실외종목 회피</label>
+          <label><input type="checkbox" id="c3Cluster" checked /> <b>[컨셉 3] 권역·거점 도시 묶음:</b> 시도·시군구 인접 시설을 동일 주/조에 연속 배치하여 이동거리 최소화</label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="accent" onclick="compareConcept2()">⚡ 컨셉 2 적용 vs 미적용 즉시 비교하기</button>
+          <button class="primary" onclick="runAutoScheduleFromUI()">✨ 현재 설정으로 350개소 자동배치</button>
+        </div>
+        <div id="abResult"></div>
+      </div>
+
+      <!-- Set Tab 2: Teams & National -->
+      <div id="setTab2" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <b>취약점검 조 편성 (유동적 증감)</b>
+          <button class="primary" onclick="addTeam()">+ 취약조 추가</button>
+        </div>
+        <div id="teamConfigList"></div>
+        <hr style="margin:14px 0;border:none;border-top:1px solid var(--border);" />
+        <div class="form-row">
+          <label>공휴일·전체불가일</label>
+          <input id="cfgBlockedDates" type="text" style="flex:1" placeholder="YYYY-MM-DD 쉼표 구분 (예: 2027-03-01,2027-05-05)" />
+        </div>
+        <hr style="margin:14px 0;border:none;border-top:1px solid var(--border);" />
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <b>국가조 일정 얹기 (자동배치 제외·잠금 행)</b>
+          <button onclick="loadNationalSample()">📋 샘플 5건 불러오기</button>
+        </div>
+        <textarea id="natInput" rows="4" style="width:100%" placeholder="YYYY-MM-DD, 시설명 (한 줄에 하나씩)"></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;gap:8px;">
+          <button class="ok" onclick="saveTeamAndNatConfig()">💾 조 편성 · 불가일 · 국가조 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FACILITY DETAIL MODAL -->
+<div class="modal-bg" id="facModal">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-hdr">
+      <h3 id="fmTitle">시설 상세</h3>
+      <button onclick="closeModal('facModal')">✕ 닫기</button>
+    </div>
+    <div class="modal-body" id="fmBody"></div>
+  </div>
+</div>
+
+<!-- OFFICIAL DOC WARNING MODAL -->
+<div class="modal-bg" id="warnModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-hdr">
+      <h3 style="color:#c2410c;">⚠️ 공문발송 일정 변경 경고</h3>
+      <button onclick="closeModal('warnModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="warnMsg" style="margin-bottom:14px;font-size:13px;"></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button onclick="closeModal('warnModal')">취소</button>
+        <button class="danger" id="warnConfirmBtn">변경 공문 감수하고 이동</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const RAW_FACILITIES = [{"id": 1, "cat": "프로", "sport": "구기체육관", "sido": "광주", "sigungu": "서구", "name": "염주종합체육관", "addr": "금화로 278", "lat": 35.132645, "lng": 126.878425, "owner": "광주시", "mgr": "위탁 (광주시체육회)", "area": 22588.3, "year": 1987, "league": "KOVO", "team": "SOOP SOOPers 배구단", "contact": "", "grade": ""}, {"id": 2, "cat": "프로", "sport": "구기체육관", "sido": "경북", "sigungu": "김천시", "name": "김천 실내체육관", "addr": "삼락동 488-1", "lat": 36.140735, "lng": 128.087307, "owner": "김천시", "mgr": "김천시시설관리공단", "area": 15589.0, "year": 2005, "league": "KOVO", "team": "한국도로공사 하이패스", "contact": "", "grade": ""}, {"id": 3, "cat": "프로", "sport": "구기체육관", "sido": "인천", "sigungu": "계양구", "name": "계양체육관", "addr": "인천 계양구 봉오대로 855", "lat": 37.532314, "lng": 126.7495, "owner": "인천시", "mgr": "위탁 (인천시설공단)", "area": 18718.0, "year": 2013, "league": "KOVO", "team": "대한항공 점보스", "contact": "", "grade": ""}, {"id": 4, "cat": "프로", "sport": "구기체육관", "sido": "대전", "sigungu": "중구", "name": "충무 체육관", "addr": "대종로 373", "lat": 36.317189, "lng": 127.429224, "owner": "대전시", "mgr": "시설관리공단", "area": 10578.8, "year": 1970, "league": "KOVO", "team": "삼성화재 블루팡스, 정관장 레드스파크스", "contact": "", "grade": ""}, {"id": 5, "cat": "프로", "sport": "구기체육관", "sido": "대구", "sigungu": "북구", "name": "대구 체육관", "addr": "산격동1427-1", "lat": 35.893659, "lng": 128.603422, "owner": "대구시", "mgr": "체육시설관리부", "area": 14791.0, "year": 1971, "league": "KBL", "team": "대구 한국가스공사 페가수스", "contact": "", "grade": ""}, {"id": 6, "cat": "프로", "sport": "구기체육관", "sido": "울산", "sigungu": "중구", "name": "동천 체육관", "addr": "남외동 754", "lat": 35.562438, "lng": 129.350367, "owner": "울산시", "mgr": "울산시설공단", "area": 22670.0, "year": 2000, "league": "KBL", "team": "울산 현대모비스 피버스", "contact": "", "grade": ""}, {"id": 7, "cat": "프로", "sport": "생활체육관", "sido": "경기", "sigungu": "고양시", "name": "고양체육관", "addr": "경기도 고양시 일산서구 중앙로 1601", "lat": 37.676383, "lng": 126.742074, "owner": "고양시", "mgr": "고양도시관리공사", "area": 39370.8, "year": 2011, "league": "KBL", "team": "고양 소노 스카이거너스", "contact": "", "grade": ""}, {"id": 8, "cat": "프로", "sport": "구기체육관", "sido": "경기", "sigungu": "안양시", "name": "안양 실내체육관", "addr": "경기도 안양시 비산3동 1023", "lat": 37.40507, "lng": 126.94669, "owner": "안양시", "mgr": "안양도시공사", "area": 45451.0, "year": 2000, "league": "KBL", "team": "안양 정관장 레드부스터스", "contact": "", "grade": ""}, {"id": 9, "cat": "프로", "sport": "구기체육관", "sido": "인천", "sigungu": "부평구", "name": "인천 삼산월드 체육관", "addr": "삼산동 458-1", "lat": 37.507331, "lng": 126.738202, "owner": "인천시", "mgr": "위탁 (인천시설공단)", "area": 43029.0, "year": 2006, "league": "KOVO", "team": "흥국생명 핑크스파이더스", "contact": "", "grade": ""}, {"id": 10, "cat": "프로", "sport": "구기체육관", "sido": "경기", "sigungu": "화성시", "name": "화성종합경기타운 실내체육관", "addr": "경기도 화성시 향남읍 향남로 470", "lat": 37.137497, "lng": 126.924658, "owner": "화성시", "mgr": "화성도시공사", "area": 16426.3, "year": 2011, "league": "KOVO", "team": "IBK기업은행 알토스", "contact": "", "grade": ""}, {"id": 11, "cat": "프로", "sport": "구기체육관", "sido": "서울", "sigungu": "중구", "name": "장충 체육관", "addr": "장충동2가200-102", "lat": 37.558231, "lng": 127.00687, "owner": "서울시", "mgr": "서울시설공단", "area": 11399.2, "year": 1963, "league": "KOVO", "team": "우리카드 우리WON, GS칼텍스 서울 kixx", "contact": "", "grade": ""}, {"id": 12, "cat": "프로", "sport": "구기체육관", "sido": "경기", "sigungu": "수원시", "name": "수원 종합운동장 실내체육관", "addr": "경기도 수원시 조원동 775-1", "lat": 37.298359, "lng": 127.009076, "owner": "수원시", "mgr": "위탁 (수원도시공사)", "area": 11243.0, "year": 1984, "league": "KOVO", "team": "한국전력 빅스톰, 현대 힐스테이트 배구단", "contact": "", "grade": ""}, {"id": 13, "cat": "프로", "sport": "구기체육관", "sido": "충남", "sigungu": "천안시", "name": "유관순 체육관", "addr": "천안시 백석동 255-1", "lat": 36.820894, "lng": 127.114202, "owner": "천안시", "mgr": "천안시 (천안도시공사)", "area": 13604.0, "year": 2001, "league": "KOVO", "team": "현대캐피탈 스카이워커스", "contact": "", "grade": ""}, {"id": 14, "cat": "프로", "sport": "야구장", "sido": "경기", "sigungu": "수원시", "name": "수원종합운동장 야구장", "addr": "경기도 수원시 조원동 경수대로 893", "lat": 37.297843, "lng": 127.011347, "owner": "수원시", "mgr": "위탁 (KT sports)", "area": 19939.0, "year": 1988, "league": "KBO", "team": "KT위즈", "contact": "", "grade": ""}, {"id": 15, "cat": "프로", "sport": "야구장", "sido": "대전", "sigungu": "중구", "name": "대전 한화생명 볼파크", "addr": "대전광역시 중구 부사동 209-1번지 일원", "lat": 36.316306, "lng": 127.430511, "owner": "대전시", "mgr": "㈜한화이글스(운영·관리)", "area": 58539.3, "year": 2025, "league": "KBO", "team": "한화이글스", "contact": "", "grade": ""}, {"id": 16, "cat": "프로", "sport": "야구장", "sido": "경남", "sigungu": "창원시", "name": "창원NC파크마산구장", "addr": "삼호로 63", "lat": 35.22195, "lng": 128.579528, "owner": "창원시", "mgr": "창원시설공단", "area": 49249.0, "year": 2019, "league": "KBO", "team": "NC다이노스", "contact": "", "grade": ""}, {"id": 17, "cat": "프로", "sport": "축구장", "sido": "경기", "sigungu": "파주시", "name": "파주스타디움 주경기장", "addr": "경기도 파주시 중앙로 160", "lat": 37.756482, "lng": 126.788285, "owner": "파주시", "mgr": "파주시", "area": 23423.0, "year": 2004, "league": "K리그", "team": "파주 프런티어 FC", "contact": "", "grade": ""}, {"id": 18, "cat": "프로", "sport": "축구장", "sido": "경기", "sigungu": "안양시", "name": "안양종합운동장 주경기장", "addr": "경기도 안양시 비산3동 1023번지", "lat": 37.40507, "lng": 126.94669, "owner": "안양시", "mgr": "안양도시공사", "area": 30205.0, "year": 1986, "league": "K리그", "team": "FC안양", "contact": "", "grade": ""}, {"id": 19, "cat": "프로", "sport": "야구장", "sido": "대구", "sigungu": "수성구", "name": "대구삼성라이온즈파크", "addr": "대구광역시 수성구 야구전설로 1", "lat": 35.841112, "lng": 128.681271, "owner": "대구시", "mgr": "체육시설관리부", "area": 46943.0, "year": 2016, "league": "KBO", "team": "삼성라이온즈", "contact": "", "grade": ""}, {"id": 20, "cat": "프로", "sport": "육상경기장", "sido": "경기", "sigungu": "수원시", "name": "수원종합운동장 주경기장", "addr": "경기도 수원시 조원동 775", "lat": 37.297963, "lng": 127.010948, "owner": "수원시", "mgr": "위탁 (수원도시공사)", "area": 17063.0, "year": 1986, "league": "K리그", "team": "수원FC", "contact": "", "grade": ""}, {"id": 21, "cat": "프로", "sport": "축구장", "sido": "대전", "sigungu": "유성구", "name": "대전월드컵경기장", "addr": "노은동 270", "lat": 36.364557, "lng": 127.32444, "owner": "대전시", "mgr": "(재)하나금융축구단", "area": 101314.0, "year": 2001, "league": "K리그", "team": "대전하나시티즌", "contact": "", "grade": ""}, {"id": 22, "cat": "프로", "sport": "육상경기장", "sido": "광주", "sigungu": "서구", "name": "광주월드컵경기장 주경기장", "addr": "서구 금화로 278", "lat": 35.132645, "lng": 126.878425, "owner": "광주시", "mgr": "위탁 (광주시체육회)", "area": 69459.3, "year": 2002, "league": "K리그", "team": "광주FC", "contact": "", "grade": ""}, {"id": 23, "cat": "프로", "sport": "축구장", "sido": "경남", "sigungu": "창원시", "name": "창원축구센터 주경기장", "addr": "퇴촌동 산28", "lat": 35.251527, "lng": 128.6862, "owner": "창원시", "mgr": "창원시설공단", "area": 10393.0, "year": 2009, "league": "K리그", "team": "경남FC", "contact": "", "grade": ""}, {"id": 24, "cat": "프로", "sport": "육상경기장", "sido": "경기", "sigungu": "성남시", "name": "탄천종합운동장", "addr": "경기도 성남시 야탑동 486번지", "lat": 37.410918, "lng": 127.120709, "owner": "성남시", "mgr": "성남도시개발공사", "area": 37163.0, "year": 2001, "league": "K리그", "team": "성남FC", "contact": "", "grade": ""}, {"id": 25, "cat": "프로", "sport": "육상경기장", "sido": "경기", "sigungu": "안산시", "name": "와~스타디움", "addr": "경기도 안산시 단원구 화랑로 260", "lat": 37.319365, "lng": 126.818646, "owner": "안산시", "mgr": "위탁 안산도시공사", "area": 53692.0, "year": 2006, "league": "K리그", "team": "안산그리너스FC", "contact": "", "grade": ""}, {"id": 26, "cat": "프로", "sport": "육상경기장", "sido": "부산", "sigungu": "서구", "name": "구덕종합운동장 주경기장", "addr": "부산광역시 서구 망양로 57", "lat": 35.116599, "lng": 129.014543, "owner": "부산시", "mgr": "체육시설관리사업소", "area": 13347.0, "year": 1973, "league": "K리그", "team": "부산아이파크", "contact": "", "grade": ""}, {"id": 27, "cat": "프로", "sport": "육상경기장", "sido": "경남", "sigungu": "김해시", "name": "김해종합운동장", "addr": "구산동 1049-2", "lat": 35.258878, "lng": 128.874828, "owner": "김해시", "mgr": "김해시도시개발공사 (위탁)", "area": 68370.0, "year": 2024, "league": "K리그", "team": "김해FC 2008", "contact": "", "grade": ""}, {"id": 28, "cat": "프로", "sport": "축구장", "sido": "대구", "sigungu": "북구", "name": "DGB대구은행파크", "addr": "대구광역시 북구 고성로 191", "lat": 35.881307, "lng": 128.588293, "owner": "대구시", "mgr": "체육시설관리부 (위탁:대구FC)", "area": 25261.0, "year": 2019, "league": "K리그", "team": "대구FC", "contact": "", "grade": ""}, {"id": 29, "cat": "프로", "sport": "육상경기장", "sido": "경기", "sigungu": "부천시", "name": "부천종합운동장", "addr": "경기도 부천시 춘의동8번지일원", "lat": 37.503135, "lng": 126.798275, "owner": "부천시", "mgr": "부천도시공사", "area": 62476.0, "year": 2001, "league": "K리그", "team": "부천FC1995", "contact": "", "grade": ""}, {"id": 30, "cat": "프로", "sport": "육상경기장", "sido": "충남", "sigungu": "아산시", "name": "이순신종합운동장", "addr": "충청남도 아산시 남부로 370-24", "lat": 36.76818, "lng": 127.021701, "owner": "아산시", "mgr": "아산시 체육진흥과", "area": 24593.0, "year": 2008, "league": "K리그", "team": "충남아산프로축구단FC", "contact": "", "grade": ""}, {"id": 31, "cat": "프로", "sport": "육상경기장", "sido": "서울", "sigungu": "양천구", "name": "목동운동장", "addr": "안양천길336", "lat": 37.530504, "lng": 126.883058, "owner": "서울시", "mgr": "체육시설관리사업소", "area": 22124.0, "year": 1989, "league": "K리그", "team": "서울이랜드FC", "contact": "", "grade": ""}, {"id": 32, "cat": "프로", "sport": "육상경기장", "sido": "강원", "sigungu": "강릉시", "name": "강릉종합운동장", "addr": "교2동 408", "lat": 37.77308, "lng": 128.898014, "owner": "강릉시", "mgr": "체육시설사업소", "area": 14548.0, "year": 1985, "league": "K리그", "team": "강원FC", "contact": "", "grade": ""}, {"id": 33, "cat": "프로", "sport": "축구장", "sido": "전북", "sigungu": "전주시", "name": "전주월드컵경기장", "addr": "전주시 덕진구 기린대로 1055", "lat": 35.868087, "lng": 127.064503, "owner": "전주시", "mgr": "전주시 시설관리공단", "area": 93487.0, "year": 2001, "league": "K리그", "team": "전북현대", "contact": "", "grade": ""}, {"id": 34, "cat": "프로", "sport": "육상경기장", "sido": "충북", "sigungu": "청주시", "name": "청주종합경기장 육상경기장", "addr": "사직동 808", "lat": 36.638185, "lng": 127.47232, "owner": "청주시", "mgr": "청주도시공사", "area": 12198.0, "year": 1979, "league": "K리그", "team": "충북청주FC", "contact": "", "grade": ""}, {"id": 35, "cat": "프로", "sport": "축구장", "sido": "경기", "sigungu": "김포시", "name": "솔터축구장", "addr": "경기도 김포시 마산동 642-1", "lat": 37.640263, "lng": 126.648156, "owner": "김포시", "mgr": "위탁 (김포FC)", "area": 1041.0, "year": 2014, "league": "K리그", "team": "김포FC", "contact": "", "grade": ""}, {"id": 36, "cat": "프로", "sport": "축구장", "sido": "전남", "sigungu": "광양시", "name": "광양축구전용구장", "addr": "전라남도 광양시 백운로 1641", "lat": 34.932363, "lng": 127.729911, "owner": "포스코 계열", "mgr": "㈜전남드래곤즈", "area": 10467.0, "year": 1993, "league": "K리그", "team": "전남드래곤즈", "contact": "", "grade": ""}, {"id": 37, "cat": "프로", "sport": "축구장", "sido": "인천", "sigungu": "제물포구", "name": "인천축구전용경기장", "addr": "인천광역시 제물포구 참외전로 246", "lat": 37.466238, "lng": 126.64303, "owner": "인천시", "mgr": "㈜인천유나이티드", "area": 112517.3, "year": 2012, "league": "K리그", "team": "인천유나이티드 FC", "contact": "", "grade": ""}, {"id": 38, "cat": "프로", "sport": "축구장", "sido": "경기", "sigungu": "수원시", "name": "수원월드컵경기장 주경기장", "addr": "경기도 수원시 우만동 228", "lat": 37.287274, "lng": 127.037558, "owner": "경기도, 수원시", "mgr": "월드컵경기장 관리재단", "area": 89154.0, "year": 2002, "league": "K리그", "team": "수원삼성블루윙즈", "contact": "", "grade": ""}, {"id": 39, "cat": "프로", "sport": "육상경기장", "sido": "경기", "sigungu": "용인시", "name": "용인미르스타디움", "addr": "경기도 용인시 삼가동 28-6", "lat": 37.24999, "lng": 127.165524, "owner": "용인시", "mgr": "용인도시공사", "area": 73175.0, "year": 2018, "league": "K리그", "team": "용인FC", "contact": "", "grade": ""}, {"id": 40, "cat": "프로", "sport": "축구장", "sido": "경북", "sigungu": "포항시", "name": "포항스틸야드", "addr": "경상북도 포항시 남구 동해안로6213번길 20", "lat": 35.997714, "lng": 129.38444, "owner": "포스코 계열", "mgr": "㈜포항스틸러스", "area": 18635.0, "year": 1990, "league": "K리그", "team": "포항스틸러스", "contact": "", "grade": ""}, {"id": 41, "cat": "프로", "sport": "축구장", "sido": "울산", "sigungu": "남구", "name": "문수축구경기장", "addr": "남구 문수로 44", "lat": 35.535493, "lng": 129.259532, "owner": "울산시", "mgr": "울산시설공단", "area": 81706.0, "year": 2001, "league": "K리그", "team": "울산 HD FC", "contact": "", "grade": ""}, {"id": 42, "cat": "프로", "sport": "축구장", "sido": "서울", "sigungu": "마포구", "name": "서울월드컵경기장", "addr": "서울시 성산동 515", "lat": 37.568269, "lng": 126.897245, "owner": "서울시", "mgr": "서울시설공단", "area": 166678.0, "year": 2001, "league": "K리그", "team": "FC서울", "contact": "", "grade": ""}, {"id": 43, "cat": "프로", "sport": "야구장", "sido": "인천", "sigungu": "미추홀구", "name": "문학경기장 야구장", "addr": "인천광역시 미추홀구 매소홀로 618", "lat": 37.435074, "lng": 126.690741, "owner": "인천시", "mgr": "위탁 (주식회사 신세계야구단)", "area": 41901.0, "year": 2002, "league": "KBO", "team": "SSG랜더스", "contact": "", "grade": ""}, {"id": 44, "cat": "프로", "sport": "야구장", "sido": "부산", "sigungu": "동래구", "name": "사직종합운동장 야구장", "addr": "사직2동 930", "lat": 35.194169, "lng": 129.064086, "owner": "부산시", "mgr": "체육시설관리사업소", "area": 36406.0, "year": 1985, "league": "KBO", "team": "롯데자이언츠", "contact": "", "grade": ""}, {"id": 45, "cat": "프로", "sport": "야구장", "sido": "광주", "sigungu": "북구", "name": "광주-기아챔피언스필드", "addr": "서림로 10", "lat": 35.16825, "lng": 126.889035, "owner": "광주시", "mgr": "기아타이거즈", "area": 57646.0, "year": 2014, "league": "KBO", "team": "KIA타이거즈", "contact": "", "grade": ""}, {"id": 46, "cat": "프로", "sport": "축구장", "sido": "제주", "sigungu": "서귀포시", "name": "제주월드컵경기장", "addr": "법환동 914번지 일대", "lat": 33.246535, "lng": 126.508989, "owner": "제주특별 자 치 도", "mgr": "서귀포시 (체육진흥과)", "area": 85429.0, "year": 2002, "league": "K리그", "team": "제주 SK FC", "contact": "", "grade": ""}, {"id": 47, "cat": "프로", "sport": "육상경기장", "sido": "충남", "sigungu": "천안시", "name": "천안종합운동장", "addr": "천안시 서북구 번영로 208", "lat": 36.816789, "lng": 127.112607, "owner": "천안시", "mgr": "천안시 (천안도시공사)", "area": 39074.0, "year": 2001, "league": "K리그", "team": "천안시티FC", "contact": "", "grade": ""}, {"id": 48, "cat": "프로", "sport": "육상경기장", "sido": "경기", "sigungu": "화성시", "name": "화성종합경기타운 주경기장", "addr": "경기도 화성시 향남읍 향남로 470", "lat": 37.137497, "lng": 126.924658, "owner": "화성시", "mgr": "화성도시공사", "area": 65076.6, "year": 2011, "league": "K리그", "team": "화성FC", "contact": "", "grade": ""}, {"id": 49, "cat": "프로", "sport": "육상경기장", "sido": "서울", "sigungu": "송파구", "name": "잠실주경기장", "addr": "잠실동10번지", "lat": 37.51638, "lng": 127.073583, "owner": "서울시", "mgr": "체육시설관리사업소", "area": 100151.0, "year": 1984, "league": "KBO", "team": "LG트윈스, 두산 베어스", "contact": "", "grade": ""}, {"id": 50, "cat": "프로", "sport": "야구장", "sido": "서울", "sigungu": "구로구", "name": "고척스카이돔 야구장", "addr": "구로구 경인로 430", "lat": 37.498196, "lng": 126.867096, "owner": "서울시", "mgr": "서울시설공단", "area": 83623.0, "year": 2015, "league": "KBO", "team": "키움 히어로즈", "contact": "", "grade": ""}, {"id": 51, "cat": "프로", "sport": "구기체육관", "sido": "서울", "sigungu": "송파구", "name": "서울시교육청 학생체육관", "addr": "서울시 송파구 올림픽로 25 [10-3]", "lat": 37.515877, "lng": 127.072773, "owner": "서울시교육청", "mgr": "서울시교육청학생 체육관", "area": 11471.0, "year": 1976, "league": "KBL", "team": "서울 SK 나이츠, 서울 삼성 썬더스", "contact": "", "grade": ""}, {"id": 52, "cat": "프로", "sport": "구기체육관", "sido": "부산", "sigungu": "동래구", "name": "종합운동장실내체육관", "addr": "사직2동 930", "lat": 35.194169, "lng": 129.064086, "owner": "부산시", "mgr": "체육시설관리사업소", "area": 31041.0, "year": 1985, "league": "KBL·WKBL", "team": "부산 KCC 이지스, 부산 BNK 썸", "contact": "", "grade": ""}, {"id": 53, "cat": "프로", "sport": "생활체육관", "sido": "경남", "sigungu": "창원시", "name": "창원 체육관", "addr": "두대동 145", "lat": 35.233951, "lng": 128.664532, "owner": "창원시", "mgr": "창원시설공단", "area": 14146.0, "year": 1996, "league": "KBL", "team": "창원 LG 세이커스", "contact": "", "grade": ""}, {"id": 54, "cat": "프로", "sport": "구기체육관", "sido": "강원", "sigungu": "원주시", "name": "종합체육관", "addr": "강원특별자치도 원주시 서원대로 281", "lat": 37.338992, "lng": 127.942064, "owner": "원주시", "mgr": "원주시시설관리공단", "area": 23035.0, "year": 2013, "league": "KBL", "team": "원주 DB 프로미", "contact": "", "grade": ""}, {"id": 55, "cat": "프로", "sport": "구기체육관", "sido": "경기", "sigungu": "수원시", "name": "서수원칠보체육관", "addr": "경기도 수원시 권선구 서수원로577번길 171", "lat": 37.276281, "lng": 126.948309, "owner": "수원시", "mgr": "위탁 (수원도시공사)", "area": 18364.0, "year": 2016, "league": "KBL", "team": "수원 KT 소닉붐", "contact": "", "grade": ""}, {"id": 56, "cat": "프로", "sport": "생활체육관", "sido": "경기", "sigungu": "용인시", "name": "실내체육관", "addr": "경기도 용인시 처인구 마평동703", "lat": 37.237932, "lng": 127.213242, "owner": "용인시", "mgr": "용인도시공사", "area": 3988.8, "year": 2003, "league": "WKBL", "team": "용인 삼성생명 블루밍스", "contact": "", "grade": ""}, {"id": 57, "cat": "프로", "sport": "구기체육관", "sido": "인천", "sigungu": "제물포구", "name": "도원체육관", "addr": "인천광역시 제물포구 샛골로41번길 10", "lat": 37.466204, "lng": 126.640741, "owner": "인천시", "mgr": "위탁 (인천시체육회)", "area": 9058.0, "year": 1975, "league": "WKBL", "team": "인천 신한은행 에스버드", "contact": "", "grade": ""}, {"id": 58, "cat": "프로", "sport": "빙상장", "sido": "충남", "sigungu": "아산시", "name": "이순신빙상장·체육관", "addr": "충청남도 아산시 남부로 370-42", "lat": 36.769476, "lng": 127.024598, "owner": "아산시", "mgr": "아산시", "area": 8567.0, "year": 2011, "league": "WKBL", "team": "아산 우리은행 우리WON", "contact": "", "grade": ""}, {"id": 59, "cat": "프로", "sport": "구기체육관", "sido": "경기", "sigungu": "부천시", "name": "부천 체육관", "addr": "경기도 부천시 중동 1024", "lat": 37.51341, "lng": 126.762622, "owner": "부천시", "mgr": "부천도시공사", "area": 15498.0, "year": 1997, "league": "WKBL", "team": "부천 하나은행", "contact": "", "grade": ""}, {"id": 60, "cat": "프로", "sport": "구기체육관", "sido": "충북", "sigungu": "청주시", "name": "청주체육관", "addr": "사직동 808", "lat": 36.638185, "lng": 127.47232, "owner": "청주시", "mgr": "청주도시공사", "area": 9356.0, "year": 1974, "league": "WKBL", "team": "청주 KB국민은행스타즈", "contact": "", "grade": ""}, {"id": 61, "cat": "프로", "sport": "구기체육관", "sido": "경기", "sigungu": "평택시", "name": "이충문화체육센터", "addr": "경기도 평택시 장안웃길 149 (이충동)", "lat": 37.066059, "lng": 127.070711, "owner": "평택시", "mgr": "평택시(송출 지역경제과)", "area": 9985.0, "year": 2003, "league": "KOVO", "team": "KB손해보험 스타즈", "contact": "", "grade": ""}, {"id": 62, "cat": "프로", "sport": "구기체육관", "sido": "부산", "sigungu": "강서구", "name": "강서체육공원 실내체육관", "addr": "대저동 2155", "lat": 35.210184, "lng": 128.972337, "owner": "부산시", "mgr": "체육시설관리사업소", "area": 21440.0, "year": 2002, "league": "KOVO", "team": "OK저축은행 읏맨", "contact": "", "grade": ""}, {"id": 63, "cat": "재지정", "sport": "구기체육관", "sido": "경남", "sigungu": "창원시", "name": "마산 체육관", "addr": "경상남도 창원시 마산회원구 삼호로63", "lat": 35.22195, "lng": 128.579528, "owner": "창원시", "mgr": "창원시설공단", "area": 12365.7, "year": 1980, "league": "", "team": "", "contact": "", "grade": "D"}, {"id": 64, "cat": "재지정", "sport": "생활체육관", "sido": "경남", "sigungu": "창원시", "name": "시민생활체육관", "addr": "원이대로 692", "lat": 35.222347, "lng": 128.687899, "owner": "창원시", "mgr": "창원시설공단", "area": 11185.6, "year": 1992, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 65, "cat": "재지정", "sport": "생활체육관", "sido": "경남", "sigungu": "창원시", "name": "올림픽기념 국민생활관", "addr": "삼호로 63", "lat": 35.22195, "lng": 128.579528, "owner": "창원시", "mgr": "창원시설공단", "area": 8132.6, "year": 1989, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 66, "cat": "재지정", "sport": "게이트볼장", "sido": "강원", "sigungu": "양양군", "name": "서면실내게이트볼장", "addr": "강원특별자치도 양양군 서면 물윗구미길 35", "lat": 38.073957, "lng": 128.586785, "owner": "양양군", "mgr": "양양군", "area": 539.4, "year": 2004, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 67, "cat": "재지정", "sport": "야구장", "sido": "제주", "sigungu": "제주시", "name": "제주종합경기장 야구장", "addr": "제주시 서광로2길 24 (오라일동)", "lat": 33.495959, "lng": 126.515996, "owner": "제주특별 자치도", "mgr": "제주시 (체육진흥과)", "area": 11407.0, "year": 1984, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 68, "cat": "재지정", "sport": "구기체육관", "sido": "제주", "sigungu": "제주시", "name": "제주 종합경기장 한라체육관", "addr": "제주시 서광로2길 24 (오라일동)", "lat": 33.495959, "lng": 126.515996, "owner": "제주특별자치도", "mgr": "제주시(체육진흥과)", "area": 8004.6, "year": 1983, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 69, "cat": "재지정", "sport": "육상경기장", "sido": "전북", "sigungu": "군산시", "name": "월명종합경기장 주경기장", "addr": "전북특별자치도 군산시 번영로 281", "lat": 35.963755, "lng": 126.749094, "owner": "군산시", "mgr": "군산시", "area": 6471.7, "year": 1980, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 70, "cat": "재지정", "sport": "야구장", "sido": "전북", "sigungu": "군산시", "name": "군산 월명 종합경기장 야구장", "addr": "군산시 번영로 281", "lat": 35.963755, "lng": 126.749094, "owner": "군산시", "mgr": "군산시 야구소프트볼협회", "area": 13176.1, "year": 1989, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 71, "cat": "재지정", "sport": "구기체육관", "sido": "광주", "sigungu": "서구", "name": "빛고을 체육관", "addr": "금화로 278", "lat": 35.132645, "lng": 126.878425, "owner": "광주시", "mgr": "위탁 (광주시체육회)", "area": 5611.9, "year": 2007, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 72, "cat": "재지정", "sport": "생활체육관", "sido": "광주", "sigungu": "서구", "name": "올림픽기념국민생활관", "addr": "광주광역시 서구 금화로278", "lat": 35.132645, "lng": 126.878425, "owner": "광주시", "mgr": "광주광역시", "area": 8615.3, "year": 1991, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 73, "cat": "재지정", "sport": "수영장", "sido": "광주", "sigungu": "서구", "name": "염주실내수영장(광주실내수영장)", "addr": "광주광역시 서구 금화로 278", "lat": 35.132645, "lng": 126.878425, "owner": "광주시", "mgr": "위탁 (도시공사)", "area": 8741.1, "year": 1993, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 74, "cat": "재지정", "sport": "생활체육관", "sido": "경기", "sigungu": "부천시", "name": "소사국민체육센터", "addr": "경기도 부천시 소사구 소사로 108 (소사본동)", "lat": 37.468602, "lng": 126.798532, "owner": "부천시", "mgr": "부천도시공사", "area": 6584.4, "year": 2002, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 75, "cat": "재지정", "sport": "수영장", "sido": "경기", "sigungu": "부천시", "name": "소사국민체육센터 수영장", "addr": "경기도 부천시 소사구 소사로 108 (소사본동)", "lat": 37.468602, "lng": 126.798532, "owner": "부천시", "mgr": "부천도시공사", "area": 6548.4, "year": 2002, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 76, "cat": "재지정", "sport": "생활체육관", "sido": "전남", "sigungu": "순천시", "name": "올림픽기념 국민생활관", "addr": "전남 순천시 팔마로 333", "lat": 34.936192, "lng": 127.519867, "owner": "순천시", "mgr": "순천시", "area": 7254.2, "year": 1991, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 77, "cat": "재지정", "sport": "육상경기장", "sido": "전남", "sigungu": "순천시", "name": "팔마종합운동장", "addr": "전남 순천시 팔마로 333", "lat": 34.936192, "lng": 127.519867, "owner": "순천시", "mgr": "순천시", "area": 5659.0, "year": 1987, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 78, "cat": "재지정", "sport": "수영장", "sido": "서울", "sigungu": "양천구", "name": "양천구민체육센터 수영장", "addr": "서울특별시 양천구 목동동로 87", "lat": 37.516395, "lng": 126.864271, "owner": "양천구", "mgr": "양천구 시설관리공단", "area": 8062.8, "year": 1995, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 79, "cat": "재지정", "sport": "야구장", "sido": "대전", "sigungu": "중구", "name": "한밭야구장", "addr": "대전광역시 중구 대종로 373", "lat": 36.317189, "lng": 127.429224, "owner": "대전시", "mgr": "-", "area": 7599.9, "year": 1964, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 80, "cat": "재지정", "sport": "생활체육관", "sido": "강원", "sigungu": "속초시", "name": "청초생활체육관", "addr": "강원특별자치도 속초시 동해대로 4229", "lat": 38.196626, "lng": 128.577038, "owner": "속초시", "mgr": "속초시체육회", "area": 1297.7, "year": 1977, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 81, "cat": "재지정", "sport": "육상경기장", "sido": "강원", "sigungu": "속초시", "name": "속초종합경기장", "addr": "강원특별자치도 속초시 관광로363번길 92 (노학동)", "lat": 38.192717, "lng": 128.534688, "owner": "속초시", "mgr": "속초시시설관리공단", "area": 6007.6, "year": 1994, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 82, "cat": "재지정", "sport": "육상경기장", "sido": "경북", "sigungu": "의성군", "name": "의성군 종합운동장", "addr": "의성읍 중리리 516", "lat": 36.356712, "lng": 128.702337, "owner": "의성군", "mgr": "시설관리사업소", "area": 2279.0, "year": 1996, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 83, "cat": "재지정", "sport": "구기체육관", "sido": "경북", "sigungu": "영천시", "name": "영천 체육관", "addr": "경상북도 영천시 운동장로 92", "lat": 35.97018, "lng": 128.922083, "owner": "영천시", "mgr": "체육시설 관리사업소", "area": 6184.8, "year": 1998, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 84, "cat": "재지정", "sport": "생활체육관", "sido": "전남", "sigungu": "강진군", "name": "강진국민체육센터", "addr": "전라남도 강진군 군동면 종합운동장길 60", "lat": 34.646686, "lng": 126.781689, "owner": "강진군", "mgr": "강진군", "area": 6502.0, "year": 2002, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 85, "cat": "재지정", "sport": "육상경기장", "sido": "경남", "sigungu": "사천시", "name": "삼천포종합운동장", "addr": "경남 사천시 주공로 32", "lat": 34.94228, "lng": 128.088235, "owner": "사천시", "mgr": "사천시", "area": 8470.0, "year": 1986, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 86, "cat": "재지정", "sport": "구기체육관", "sido": "경남", "sigungu": "사천시", "name": "삼천포 체육관", "addr": "경남 사천시 주공로 32-1", "lat": 34.943046, "lng": 128.088101, "owner": "사천시", "mgr": "사천시", "area": 4129.0, "year": 1996, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 87, "cat": "재지정", "sport": "육상경기장", "sido": "경남", "sigungu": "밀양시", "name": "밀양종합운동장", "addr": "경상남도 밀양시 교동 밀양대로 2057-21", "lat": 35.506394, "lng": 128.747483, "owner": "밀양시", "mgr": "밀양시시설관리공단 (위탁)", "area": 4177.9, "year": 1997, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 88, "cat": "재지정", "sport": "구기체육관", "sido": "경남", "sigungu": "합천군", "name": "합천체육관", "addr": "경상남도 합천군 합천읍 장수로 1", "lat": 35.561562, "lng": 128.153338, "owner": "합천군", "mgr": "위탁 (개인)", "area": 3498.3, "year": 1998, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 89, "cat": "재지정", "sport": "육상경기장", "sido": "충남", "sigungu": "부여군", "name": "부여종합운동장", "addr": "충청남도 부여군 규암면 나복리 456", "lat": 36.278769, "lng": 126.863834, "owner": "부여군", "mgr": "부여군", "area": 7248.3, "year": 2006, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 90, "cat": "재지정", "sport": "수영장", "sido": "충북", "sigungu": "청주시", "name": "청주 실내수영장", "addr": "서원구 흥덕로 61", "lat": 36.640974, "lng": 127.469668, "owner": "청주시", "mgr": "청주도시공사", "area": 5982.4, "year": 1990, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 91, "cat": "재지정", "sport": "육상경기장", "sido": "충북", "sigungu": "제천시", "name": "제천종합운동장", "addr": "충북 제천시 숭의로 101", "lat": 37.130145, "lng": 128.218456, "owner": "제천시", "mgr": "제천시", "area": 3862.0, "year": 1988, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 92, "cat": "재지정", "sport": "구기체육관", "sido": "충북", "sigungu": "음성군", "name": "음성 실내체육관", "addr": "충청북도 음성군 음성읍 설성로47", "lat": 36.931571, "lng": 127.685047, "owner": "음성군", "mgr": "음성군", "area": 4206.1, "year": 1999, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 93, "cat": "재지정", "sport": "국궁장", "sido": "강원", "sigungu": "원주시", "name": "학봉정", "addr": "강원특별자치도 원주시 단구로 154", "lat": 37.337338, "lng": 127.946138, "owner": "원주시", "mgr": "위탁 (원주시궁도협회)", "area": 538.5, "year": 1983, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 94, "cat": "재지정", "sport": "육상경기장", "sido": "강원", "sigungu": "원주시", "name": "원주종합운동장", "addr": "강원특별자치도 원주시 서원대로 311", "lat": 37.338172, "lng": 127.943343, "owner": "원주시", "mgr": "원주시시설관리공단", "area": 20933.8, "year": 1980, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 95, "cat": "재지정", "sport": "사격장", "sido": "전북", "sigungu": "임실군", "name": "전북특별자치도 종합사격장(본관동)", "addr": "전북특별자치도 임실군 청웅면 청운로 168-46", "lat": 35.587008, "lng": 127.192941, "owner": "전라북도", "mgr": "위탁(임실군)", "area": 8600.7, "year": 2003, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 96, "cat": "재지정", "sport": "수영장", "sido": "인천", "sigungu": "제물포구", "name": "도원수영장", "addr": "인천광역시 제물포구 샛골로41번길 22", "lat": 37.465587, "lng": 126.639336, "owner": "인천시", "mgr": "위탁 (인천시체육회)", "area": 6335.1, "year": 1980, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 97, "cat": "재지정", "sport": "생활체육관", "sido": "부산", "sigungu": "해운대구", "name": "올림픽기념 국민생활관", "addr": "부산광역시 해운대구 APEC로 68", "lat": 35.167482, "lng": 129.137644, "owner": "부산시", "mgr": "위탁 (부산광역시 생활체육문화센터", "area": 6959.7, "year": 1991, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 98, "cat": "재지정", "sport": "수영장", "sido": "부산", "sigungu": "해운대구", "name": "올림픽기념 국민생활관 수영장", "addr": "부산광역시 해운대구 APEC로 68", "lat": 35.167482, "lng": 129.137644, "owner": "부산시", "mgr": "위탁 (부산광역시 생활체육문화센터)", "area": 6959.7, "year": 1991, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 99, "cat": "재지정", "sport": "골프연습장", "sido": "부산", "sigungu": "해운대구", "name": "올림픽기념 국민생활관 골프연습장", "addr": "부산광역시 해운대구 APEC로 68", "lat": 35.167482, "lng": 129.137644, "owner": "부산시", "mgr": "위탁 (부산광역시생활체육문화센터)", "area": 6959.7, "year": 1998, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 100, "cat": "재지정", "sport": "생활체육관", "sido": "경기", "sigungu": "파주시", "name": "파주시스포츠센터", "addr": "경기도 파주시 탄현면 방촌로 1213-52", "lat": 37.841679, "lng": 126.744117, "owner": "파주시", "mgr": "위탁 [코오롱글로벌㈜]", "area": 7144.0, "year": 2003, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 101, "cat": "재지정", "sport": "수영장", "sido": "경기", "sigungu": "파주시", "name": "파주시 스포츠센터 수영장", "addr": "경기도 파주시 탄현면 방촌로 1213-52", "lat": 37.841679, "lng": 126.744117, "owner": "파주시", "mgr": "위탁 [코오롱글로벌㈜]", "area": 7144.0, "year": 2003, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 102, "cat": "재지정", "sport": "싸이클경기장", "sido": "경기", "sigungu": "의정부시", "name": "의정부시 자전거경기장", "addr": "의정부시 체육로 90", "lat": 37.758033, "lng": 127.02759, "owner": "의정부시", "mgr": "의정부시도시공사", "area": 1291.5, "year": 1989, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 103, "cat": "재지정", "sport": "구기체육관", "sido": "전남", "sigungu": "목포시", "name": "목포실내체육관", "addr": "목포시 대양로 286(상동)", "lat": 34.824444, "lng": 126.407728, "owner": "목포시", "mgr": "목포시", "area": 9073.9, "year": 1987, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 104, "cat": "재지정", "sport": "수영장", "sido": "전남", "sigungu": "목포시", "name": "목포실내체육관 수영장", "addr": "목포시 대양로 286(상동)", "lat": 34.824444, "lng": 126.407728, "owner": "목포시", "mgr": "목포시", "area": 6568.0, "year": 1987, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 105, "cat": "재지정", "sport": "수영장", "sido": "전남", "sigungu": "목포시", "name": "부주산국민체육센터 수영장", "addr": "목포시 부주로 312(옥암동)", "lat": 34.8126, "lng": 126.436608, "owner": "목포시", "mgr": "전라남도 목포시", "area": 4359.0, "year": 2003, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 106, "cat": "재지정", "sport": "육상경기장", "sido": "전남", "sigungu": "광양시", "name": "광양시 공설운동장", "addr": "전라남도 광양시 광양읍 매천로 695-20", "lat": 34.984163, "lng": 127.576162, "owner": "광양시", "mgr": "광양시", "area": 2230.3, "year": 2003, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 107, "cat": "재지정", "sport": "생활체육관", "sido": "전남", "sigungu": "광양시", "name": "청소년수련체육관", "addr": "전라남도 광양시 광장로 14 (중동)", "lat": 34.937218, "lng": 127.690877, "owner": "광양시", "mgr": "위탁(YMCA)", "area": 3082.7, "year": 2007, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 108, "cat": "재지정", "sport": "생활체육관", "sido": "서울", "sigungu": "광진구", "name": "광진구민체육센터", "addr": "서울특별시 광진구 구천면로 2", "lat": 37.546319, "lng": 127.106555, "owner": "광진구", "mgr": "광진구시설관리공단", "area": 7997.5, "year": 2006, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 109, "cat": "재지정", "sport": "수영장", "sido": "서울", "sigungu": "광진구", "name": "광진구민체육센터 수영장", "addr": "서울특별시 광진구 구천면로 2", "lat": 37.546319, "lng": 127.106555, "owner": "광진구", "mgr": "광진구 시설관리공단", "area": 7997.5, "year": 2006, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 110, "cat": "재지정", "sport": "생활체육관", "sido": "서울", "sigungu": "광진구", "name": "중곡문화체육센터", "addr": "서울 광진구 능동로 433", "lat": 37.567687, "lng": 127.084795, "owner": "광진구", "mgr": "광진구시설관리공단", "area": 8176.6, "year": 2008, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 111, "cat": "재지정", "sport": "수영장", "sido": "서울", "sigungu": "광진구", "name": "중곡문화체육센터 수영장", "addr": "서울 광진구 능동로 433", "lat": 37.567687, "lng": 127.084795, "owner": "광진구", "mgr": "광진구 시설관리공단", "area": 8176.6, "year": 2008, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 112, "cat": "재지정", "sport": "골프연습장", "sido": "서울", "sigungu": "광진구", "name": "광진문화예술회관 골프연습장", "addr": "서울특별시 광진구 능동로 76", "lat": 37.537548, "lng": 127.070764, "owner": "광진구", "mgr": "광진구시설관리공단", "area": 18868.8, "year": 2006, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 113, "cat": "재지정", "sport": "수영장", "sido": "서울", "sigungu": "광진구", "name": "광진문화예술회관 수영장", "addr": "서울특별시 광진구 능동로 76", "lat": 37.537548, "lng": 127.070764, "owner": "광진구", "mgr": "광진구 시설관리공단", "area": 18868.8, "year": 2004, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 114, "cat": "재지정", "sport": "생활체육관", "sido": "서울", "sigungu": "양천구", "name": "양천구민체육센터", "addr": "서울특별시 양천구 목동동로 87", "lat": 37.516395, "lng": 126.864271, "owner": "양천구", "mgr": "양천구 시설관리공단", "area": 8062.8, "year": 1995, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 115, "cat": "재지정", "sport": "생활체육관", "sido": "서울", "sigungu": "양천구", "name": "신월문화체육센터", "addr": "서울특별시 양천구 지양로 47", "lat": 37.520448, "lng": 126.834567, "owner": "양천구", "mgr": "양천구 시설관리공단", "area": 3144.6, "year": 1999, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 116, "cat": "재지정", "sport": "수영장", "sido": "서울", "sigungu": "양천구", "name": "신월문화체육센터 수영장", "addr": "서울특별시 양천구 지양로 47", "lat": 37.520448, "lng": 126.834567, "owner": "양천구", "mgr": "양천구 시설관리공단", "area": 3144.6, "year": 1999, "league": "", "team": "", "contact": "", "grade": "C"}, {"id": 117, "cat": "재지정", "sport": "수영장", "sido": "서울", "sigungu": "강서구", "name": "강서구민올림픽체육센터 수영장", "addr": "화곡로65길 62", "lat": 37.559658, "lng": 126.850547, "owner": "강서구", "mgr": "강서구 시설관리공단", "area": 11387.9, "year": 2000, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 118, "cat": "재지정", "sport": "생활체육관", "sido": "서울", "sigungu": "구로구", "name": "구로구민체육센터", "addr": "고척로45길 39", "lat": 37.506581, "lng": 126.853314, "owner": "구로구", "mgr": "구로구 시설관리공단", "area": 5263.8, "year": 1992, "league": "", "team": "", "contact": "", "grade": "보통"}, {"id": 119, "cat": "추천", "sport": "싸이클경기장", "sido": "전북", "sigungu": "전주시", "name": "전주 자전거경륜장", "addr": "전주시 완산구 백마산길 22-14", "lat": 35.818186, "lng": 127.089157, "owner": "전주시", "mgr": "전주시설관리공단", "area": 858.0, "year": 1991, "league": "", "team": "", "contact": "063-281-2938", "grade": "C등급"}, {"id": 120, "cat": "추천", "sport": "수영장", "sido": "전북", "sigungu": "전주시", "name": "전주 덕진수영장", "addr": "덕진동 1가 1220", "lat": 35.846044, "lng": 127.124255, "owner": "전라북도", "mgr": "전주시시설관리공단", "area": 6146.0, "year": 1991, "league": "", "team": "", "contact": "063-281-2938", "grade": "C등급"}, {"id": 121, "cat": "추천", "sport": "구기체육관", "sido": "전북", "sigungu": "정읍시", "name": "정읍체육관", "addr": "전북특별자치도 정읍시 서부로 9", "lat": 35.569563, "lng": 126.844175, "owner": "정읍시", "mgr": "정읍시", "area": 2768.0, "year": 1983, "league": "", "team": "", "contact": "063-539-5443", "grade": "B등급"}, {"id": 122, "cat": "추천", "sport": "구기체육관", "sido": "전북", "sigungu": "정읍시", "name": "국민체육센터 체육관", "addr": "전북특별자치도 정읍시 용흥1길 78-6", "lat": 35.561834, "lng": 126.838867, "owner": "정읍시", "mgr": "정읍시", "area": 4385.0, "year": 2006, "league": "", "team": "", "contact": "063-539-5443", "grade": ""}, {"id": 123, "cat": "추천", "sport": "게이트볼장", "sido": "전북", "sigungu": "정읍시", "name": "수성 전천후게이트볼장", "addr": "전북특별자치도 정읍시 수성2로 22", "lat": 35.58223, "lng": 126.85358, "owner": "정읍시", "mgr": "정읍시", "area": 573.7, "year": 2001, "league": "", "team": "", "contact": "063-539-5513", "grade": ""}, {"id": 124, "cat": "추천", "sport": "게이트볼장", "sido": "전북", "sigungu": "정읍시", "name": "고부 전천후게이트볼장", "addr": "전북특별자치도 정읍시 고부면 교동3길 11", "lat": 35.620635, "lng": 126.77158, "owner": "정읍시", "mgr": "정읍시", "area": 550.0, "year": 2002, "league": "", "team": "", "contact": "063-539-5513", "grade": ""}, {"id": 125, "cat": "추천", "sport": "게이트볼장", "sido": "전북", "sigungu": "정읍시", "name": "신태인 전천후게이트볼장", "addr": "전북특별자치도 정읍시 신태인읍 신태인중앙로 40", "lat": 35.68799, "lng": 126.889735, "owner": "정읍시", "mgr": "정읍시", "area": 1110.0, "year": 2003, "league": "", "team": "", "contact": "063-539-5513", "grade": ""}, {"id": 126, "cat": "추천", "sport": "게이트볼장", "sido": "전북", "sigungu": "정읍시", "name": "금붕 전전천후게이트볼장", "addr": "전북특별자치도 정읍시 금붕1길 200", "lat": 35.553807, "lng": 126.892545, "owner": "정읍시", "mgr": "정읍시", "area": 1354.7, "year": 2007, "league": "", "team": "", "contact": "063-539-5513", "grade": ""}, {"id": 127, "cat": "추천", "sport": "수영장", "sido": "전북", "sigungu": "정읍시", "name": "정읍청소년수련관 수영장", "addr": "전북특별자치도 정읍시 정읍사로 547", "lat": 35.552096, "lng": 126.862884, "owner": "정읍시", "mgr": "정읍시", "area": 4451.0, "year": 1998, "league": "", "team": "", "contact": "063-539-5582", "grade": "B등급"}, {"id": 128, "cat": "추천", "sport": "육상경기장", "sido": "전북", "sigungu": "장수군", "name": "장수가야운동장", "addr": "장수읍 장수리 416", "lat": 35.653738, "lng": 127.522564, "owner": "장수군", "mgr": "장수군", "area": 649.0, "year": 1997, "league": "", "team": "", "contact": "063-350-2336", "grade": ""}, {"id": 129, "cat": "추천", "sport": "게이트볼장", "sido": "전북", "sigungu": "장수군", "name": "산서 게이트볼장", "addr": "장수군 산서면 신덕길 10-15", "lat": 35.583445, "lng": 127.39353, "owner": "장수군", "mgr": "장수군", "area": 569.0, "year": 2006, "league": "", "team": "", "contact": "063-350-2337", "grade": ""}, {"id": 130, "cat": "추천", "sport": "게이트볼장", "sido": "전북", "sigungu": "장수군", "name": "천천 게이트볼장", "addr": "장수군 천천면 고금길 3", "lat": 35.732977, "lng": 127.531388, "owner": "장수군", "mgr": "장수군", "area": 1513.1, "year": 2006, "league": "", "team": "", "contact": "063-350-2336", "grade": ""}, {"id": 131, "cat": "추천", "sport": "게이트볼장", "sido": "전북", "sigungu": "장수군", "name": "계남 게이트볼장", "addr": "장수군 계남면 유천길 9", "lat": 35.704587, "lng": 127.578082, "owner": "장수군", "mgr": "장수군", "area": 698.0, "year": 2004, "league": "", "team": "", "contact": "063-350-2336", "grade": ""}, {"id": 132, "cat": "추천", "sport": "게이트볼장", "sido": "전북", "sigungu": "장수군", "name": "계북 게이트볼장", "addr": "장수군 계북면 장무로 962-5", "lat": 35.785296, "lng": 127.613434, "owner": "장수군", "mgr": "장수군", "area": 572.2, "year": 2004, "league": "", "team": "", "contact": "063-350-2336", "grade": ""}, {"id": 133, "cat": "추천", "sport": "싸이클경기장", "sido": "대전", "sigungu": "서구", "name": "월평 사이클경기장", "addr": "신갈마로 55-3", "lat": 36.337355, "lng": 127.36346, "owner": "대전시", "mgr": "시설관리공단", "area": 903.0, "year": 1994, "league": "", "team": "", "contact": "042-270-4904", "grade": "B등급"}, {"id": 134, "cat": "추천", "sport": "생활체육관", "sido": "강원", "sigungu": "원주시", "name": "원주국민체육센터", "addr": "강원특별자치도 원주시 남원로 551", "lat": 37.333829, "lng": 127.946302, "owner": "원주시", "mgr": "원주시시설관리공단", "area": 9994.0, "year": 2006, "league": "", "team": "", "contact": "033-737-2852", "grade": "B등급"}, {"id": 135, "cat": "추천", "sport": "구기체육관", "sido": "강원", "sigungu": "원주시", "name": "백운체육관", "addr": "강원특별자치도 원주시 흥업면 북원로 1800", "lat": 37.308365, "lng": 127.91789, "owner": "원주시", "mgr": "원주시", "area": 2506.8, "year": 1994, "league": "", "team": "", "contact": "033-737-4963", "grade": "B등급"}, {"id": 136, "cat": "추천", "sport": "생활체육관", "sido": "강원", "sigungu": "원주시", "name": "원주시 농민문화체육센터", "addr": "강원특별자치도 원주시 문막읍 건등로 21", "lat": 37.313485, "lng": 127.818131, "owner": "원주시", "mgr": "원주시", "area": 4368.0, "year": 2001, "league": "", "team": "", "contact": "033-737-4730", "grade": "C등급"}, {"id": 137, "cat": "추천", "sport": "양궁장", "sido": "강원", "sigungu": "원주시", "name": "원주양궁장", "addr": "문막읍 동화리 108-2", "lat": 37.332168, "lng": 127.859289, "owner": "원주시", "mgr": "원주시", "area": 1407.0, "year": 1998, "league": "", "team": "", "contact": "033-737-4730", "grade": "B등급"}, {"id": 138, "cat": "추천", "sport": "양궁장", "sido": "강원", "sigungu": "원주시", "name": "원주양궁연습장", "addr": "문막읍 동화리 108-2", "lat": 37.332168, "lng": 127.859289, "owner": "원주시", "mgr": "원주시", "area": 1407.0, "year": 1998, "league": "", "team": "", "contact": "033-737-4730", "grade": "B등급"}, {"id": 139, "cat": "추천", "sport": "게이트볼장", "sido": "강원", "sigungu": "동해시", "name": "동해실내게이트볼장", "addr": "강원특별자치도 동해시 덕골길 10(천곡동)", "lat": 37.516049, "lng": 129.102238, "owner": "동해시", "mgr": "위탁 (동해시게이트볼연합회)", "area": 920.0, "year": 2003, "league": "", "team": "", "contact": "033-530-2348", "grade": "B등급"}, {"id": 140, "cat": "추천", "sport": "구기체육관", "sido": "강원", "sigungu": "삼척시", "name": "삼척체육관", "addr": "동해대로 4234-1(교동)", "lat": 37.456457, "lng": 129.172097, "owner": "삼척시", "mgr": "삼척시", "area": 3768.0, "year": 1996, "league": "", "team": "", "contact": "033-571-2768", "grade": "B등급"}, {"id": 141, "cat": "추천", "sport": "게이트볼장", "sido": "강원", "sigungu": "철원군", "name": "와수전천후게이트볼장", "addr": "강원특별자치도 철원군 서면 와수리 563-1", "lat": 38.245388, "lng": 127.42672, "owner": "철원군", "mgr": "철원군", "area": 1294.9, "year": 2006, "league": "", "team": "", "contact": "450-4789", "grade": ""}, {"id": 142, "cat": "추천", "sport": "게이트볼장", "sido": "강원", "sigungu": "철원군", "name": "동송장애인게이트볼장", "addr": "강원특별자치도 철원군 동송읍 이평3로 154-21", "lat": 38.209151, "lng": 127.224207, "owner": "철원군", "mgr": "철원군", "area": 1150.9, "year": 2005, "league": "", "team": "", "contact": "450-4789", "grade": ""}, {"id": 143, "cat": "추천", "sport": "생활체육관", "sido": "충남", "sigungu": "서산시", "name": "서산국민체육센터", "addr": "충남 서산시 안견로 661", "lat": 36.797758, "lng": 126.43621, "owner": "서산시", "mgr": "서산시 (체육진흥과)", "area": 4355.0, "year": 2006, "league": "", "team": "", "contact": "041-660-3984", "grade": "B등급"}, {"id": 144, "cat": "추천", "sport": "게이트볼장", "sido": "충남", "sigungu": "서산시", "name": "대산 게이트볼장", "addr": "충남 서산시 대산읍 대산1로 78-14", "lat": 36.939708, "lng": 126.438117, "owner": "서산시", "mgr": "서산시게이트볼협회 대산게이트볼분회", "area": 828.0, "year": 2007, "league": "", "team": "", "contact": "041-660-3975", "grade": ""}, {"id": 145, "cat": "추천", "sport": "생활체육관", "sido": "경남", "sigungu": "창원시", "name": "진해국민체육센터", "addr": "석동로 66", "lat": 35.155208, "lng": 128.706573, "owner": "창원시", "mgr": "창원시설공단", "area": 4127.0, "year": 2003, "league": "", "team": "", "contact": "055-225-3735\n(055-712-0469)", "grade": "B등급"}, {"id": 146, "cat": "추천", "sport": "수영장", "sido": "경남", "sigungu": "창원시", "name": "늘푸른전당 수영장", "addr": "경남 창원시 성산구 두대로 97", "lat": 35.230104, "lng": 128.654232, "owner": "창원시", "mgr": "창원시설공단", "area": 10678.3, "year": 1997, "league": "", "team": "", "contact": "055-225-3735\n(055-712-0361)", "grade": "B등급"}, {"id": 147, "cat": "추천", "sport": "국궁장", "sido": "경남", "sigungu": "창원시", "name": "강무정", "addr": "중앙동 1", "lat": 35.234676, "lng": 128.66629, "owner": "창원시", "mgr": "창원시설공단", "area": 1206.0, "year": 1990, "league": "", "team": "", "contact": "055-225-3735\n(055-712-0581)", "grade": "B등급"}, {"id": 148, "cat": "추천", "sport": "육상경기장", "sido": "경남", "sigungu": "김해시", "name": "김해운동장", "addr": "구산동 660", "lat": 35.255775, "lng": 128.876313, "owner": "김해시", "mgr": "김해시도시개발공사", "area": 3512.0, "year": 2004, "league": "", "team": "", "contact": "055-330-0865", "grade": "B등급"}, {"id": 149, "cat": "추천", "sport": "육상경기장", "sido": "경남", "sigungu": "김해시", "name": "진영공설운동장 육상경기장", "addr": "진영읍 진영리 1279", "lat": 35.308983, "lng": 128.718405, "owner": "김해시", "mgr": "김해시도시개발공사", "area": 1310.0, "year": 1999, "league": "", "team": "", "contact": "055-330-0865", "grade": "B등급"}, {"id": 150, "cat": "추천", "sport": "구기체육관", "sido": "경남", "sigungu": "김해시", "name": "문화체육관", "addr": "봉황동 449", "lat": 35.234651, "lng": 128.873701, "owner": "김해시", "mgr": "김해시도시개발공사", "area": 3295.0, "year": 1989, "league": "", "team": "", "contact": "055-330-0865", "grade": "B등급"}, {"id": 151, "cat": "추천", "sport": "구기체육관", "sido": "경남", "sigungu": "김해시", "name": "진영문화체육센터", "addr": "진영읍 진영리 1279", "lat": 35.307644, "lng": 128.718833, "owner": "김해시", "mgr": "김해시복지재단", "area": 1449.0, "year": 1997, "league": "", "team": "", "contact": "055-330-0865", "grade": "B등급"}, {"id": 152, "cat": "추천", "sport": "게이트볼장", "sido": "경남", "sigungu": "김해시", "name": "김해시게이트볼장", "addr": "구산동 660", "lat": 35.255775, "lng": 128.876313, "owner": "김해시", "mgr": "김해시도시개발공사", "area": 5057.0, "year": 2003, "league": "", "team": "", "contact": "055-330-0865", "grade": "B등급"}, {"id": 153, "cat": "추천", "sport": "야구장", "sido": "광주", "sigungu": "북구", "name": "무등야구장", "addr": "임동 316번지", "lat": 35.168464, "lng": 126.888158, "owner": "광주시", "mgr": "위탁 (광주시체육회)", "area": 3463.0, "year": 1965, "league": "", "team": "", "contact": "062-613-1491", "grade": "B등급"}, {"id": 154, "cat": "추천", "sport": "테니스장", "sido": "광주", "sigungu": "북구", "name": "중흥 정구장", "addr": "우치로 1번길 10", "lat": 35.168312, "lng": 126.909248, "owner": "광주시", "mgr": "위탁 (광주시체육회)", "area": 582.0, "year": 1976, "league": "", "team": "", "contact": "062-613-1491", "grade": "C등급"}, {"id": 155, "cat": "추천", "sport": "구기체육관", "sido": "경기", "sigungu": "안산시", "name": "와동 체육관", "addr": "경기도 안산시 와동 813", "lat": 37.340383, "lng": 126.818839, "owner": "안산시", "mgr": "위탁 (안산도시공사)", "area": 3720.9, "year": 2004, "league": "", "team": "", "contact": "031-481-2154", "grade": "B등급"}, {"id": 156, "cat": "추천", "sport": "구기체육관", "sido": "경기", "sigungu": "안산시", "name": "와동 배드민턴경기장", "addr": "경기도 안산시 와동 95-3", "lat": 37.343326, "lng": 126.834166, "owner": "안산시", "mgr": "위탁 (안산도시공사)", "area": 2872.0, "year": 2005, "league": "", "team": "", "contact": "031-481-2154", "grade": "B등급"}, {"id": 157, "cat": "추천", "sport": "수영장", "sido": "경기", "sigungu": "안산시", "name": "안산 신길수영장/목욕탕", "addr": "경기도 안산시 새뿔길52(신길동)", "lat": 37.336936, "lng": 126.776992, "owner": "안산시", "mgr": "위탁 (안산도시공사)", "area": 1505.1, "year": 1998, "league": "", "team": "", "contact": "031-481-2154", "grade": "C등급"}, {"id": 158, "cat": "추천", "sport": "구기체육관", "sido": "경기", "sigungu": "의정부시", "name": "추동 배드민턴장", "addr": "경기도 의정부시 신곡동 472-5", "lat": 37.738349, "lng": 127.062273, "owner": "의정부시", "mgr": "의정부시도시공사", "area": 1317.0, "year": 2007, "league": "", "team": "", "contact": "031-828-4074", "grade": ""}, {"id": 159, "cat": "추천", "sport": "수영장", "sido": "경기", "sigungu": "남양주시", "name": "호평체육문화센터 수영장", "addr": "경기도 남양주시 늘을2로 67", "lat": 37.658869, "lng": 127.242142, "owner": "남양주시", "mgr": "남양주도시공사", "area": 5883.0, "year": 2007, "league": "", "team": "", "contact": "031-590-1419", "grade": "B"}, {"id": 160, "cat": "추천", "sport": "구기체육관", "sido": "경기", "sigungu": "남양주시", "name": "양지리 배드민턴장", "addr": "경기도 남양주시 양지리 105-1", "lat": 37.697461, "lng": 127.20121, "owner": "남양주시", "mgr": "남양주시배드민턴협회", "area": 620.0, "year": 2000, "league": "", "team": "", "contact": "031-590-1421", "grade": ""}, {"id": 161, "cat": "추천", "sport": "생활체육관", "sido": "경기", "sigungu": "시흥시", "name": "시흥시체육관", "addr": "경기도 시흥시 대야동 377-79번지", "lat": 37.447929, "lng": 126.784925, "owner": "시흥시", "mgr": "시흥도시공사", "area": 2932.0, "year": 1996, "league": "", "team": "", "contact": "031-310-3160", "grade": "B등급"}, {"id": 162, "cat": "추천", "sport": "수영장", "sido": "경기", "sigungu": "시흥시", "name": "정왕평생학습관 수영장", "addr": "경기도 시흥시 정왕대로 233번길 21", "lat": 37.347811, "lng": 126.740457, "owner": "시흥시", "mgr": "시흥도시공사", "area": 1191.0, "year": 2002, "league": "", "team": "", "contact": "031-310-6002", "grade": "B등급"}, {"id": 163, "cat": "추천", "sport": "수영장", "sido": "울산", "sigungu": "남구", "name": "문수 실내수영장", "addr": "남구 문수로 44", "lat": 35.535493, "lng": 129.259532, "owner": "울산시", "mgr": "울산시설공단", "area": 13120.0, "year": 2005, "league": "", "team": "", "contact": "052-229-3826", "grade": "C등급"}, {"id": 164, "cat": "추천", "sport": "양궁장", "sido": "울산", "sigungu": "남구", "name": "문수국제양궁장", "addr": "울산광역시 남구 남부순환도로 209", "lat": 35.53238, "lng": 129.27124, "owner": "남구", "mgr": "남구도시관리공단", "area": 2755.0, "year": 2004, "league": "", "team": "", "contact": "052-226-5583", "grade": ""}, {"id": 165, "cat": "추천", "sport": "생활체육관", "sido": "울산", "sigungu": "동구", "name": "동구국민체육센터", "addr": "동구 봉수로 153", "lat": 35.503485, "lng": 129.416319, "owner": "동구", "mgr": "울산동구체육회", "area": 1734.5, "year": 2005, "league": "", "team": "", "contact": "052-209-3337", "grade": ""}, {"id": 166, "cat": "추천", "sport": "축구장", "sido": "제주", "sigungu": "서귀포시", "name": "걸매 축구장", "addr": "제주도 서귀포시 서홍동 477-1", "lat": 33.25051, "lng": 126.554707, "owner": "제주특별 자 치 도", "mgr": "서귀포시 (위탁 서귀포시체육회)", "area": 14903.0, "year": 2005, "league": "", "team": "", "contact": "064-760-3623", "grade": ""}, {"id": 167, "cat": "추천", "sport": "골프연습장", "sido": "전남", "sigungu": "순천시", "name": "팔마골프연습장", "addr": "전남광주통합특별시 순천시 팔마로 333", "lat": 34.939448, "lng": 127.520287, "owner": "순천시", "mgr": "개인", "area": 904.0, "year": 2000, "league": "", "team": "", "contact": "061-749-8480", "grade": "C등급"}, {"id": 168, "cat": "추천", "sport": "육상경기장", "sido": "전남", "sigungu": "담양군", "name": "추성경기장", "addr": "담양군 담양읍 관방제림길 69", "lat": 35.324102, "lng": 126.993705, "owner": "담양군", "mgr": "담양군", "area": 595.0, "year": 2000, "league": "", "team": "", "contact": "061-380-2916", "grade": ""}, {"id": 169, "cat": "추천", "sport": "게이트볼장", "sido": "전남", "sigungu": "담양군", "name": "담양 게이트볼구장", "addr": "담양군 담양읍 미리산길 31-42", "lat": 35.312396, "lng": 126.984161, "owner": "담양군", "mgr": "담양군", "area": 559.0, "year": 2004, "league": "", "team": "", "contact": "061-380-2916", "grade": ""}, {"id": 170, "cat": "추천", "sport": "게이트볼장", "sido": "전남", "sigungu": "담양군", "name": "창평 게이트볼구장", "addr": "담양군 창평면 사동길 13-18", "lat": 35.2397, "lng": 127.014708, "owner": "담양군", "mgr": "담양군", "area": 4224.0, "year": 2004, "league": "", "team": "", "contact": "061-380-2916", "grade": ""}, {"id": 171, "cat": "추천", "sport": "육상경기장", "sido": "전남", "sigungu": "장흥군", "name": "장흥군 공설운동장", "addr": "장흥군 장흥읍 읍성로 5-28", "lat": 34.668896, "lng": 126.891238, "owner": "장흥군", "mgr": "장흥군", "area": 1085.0, "year": 1992, "league": "", "team": "", "contact": "061-860-6963", "grade": ""}, {"id": 172, "cat": "추천", "sport": "테니스장", "sido": "전남", "sigungu": "장흥군", "name": "장흥 군립테니스장", "addr": "전남광주통합특별시 장흥군 장흥읍 남외리 2-9", "lat": 34.675522, "lng": 126.897465, "owner": "장흥군", "mgr": "위탁 (테니스협회)", "area": 4010.0, "year": 2005, "league": "", "team": "", "contact": "061-860-6964", "grade": ""}, {"id": 173, "cat": "추천", "sport": "육상경기장", "sido": "전남", "sigungu": "여수시", "name": "진남경기장", "addr": "전남광주통합특별시 여수시 진남체육관길 74", "lat": 34.76161, "lng": 127.72752, "owner": "여수시", "mgr": "여수시", "area": 3461.0, "year": 1990, "league": "", "team": "", "contact": "061-659-4682", "grade": "C등급"}, {"id": 174, "cat": "추천", "sport": "구기체육관", "sido": "전남", "sigungu": "여수시", "name": "진남체육관", "addr": "전남광주통합특별시 여수시 진남체육관길 74", "lat": 34.762691, "lng": 127.725739, "owner": "여수시", "mgr": "여수시", "area": 6511.0, "year": 1990, "league": "", "team": "", "contact": "061-659-4682", "grade": "C등급"}, {"id": 175, "cat": "추천", "sport": "구기체육관", "sido": "전남", "sigungu": "여수시", "name": "돌산체육관", "addr": "전남광주통합특별시 여수시 강남로 18", "lat": 34.71717, "lng": 127.7498, "owner": "여수시", "mgr": "", "area": 1927.0, "year": 1997, "league": "", "team": "", "contact": "061-659-4682", "grade": "C등급"}, {"id": 176, "cat": "추천", "sport": "육상경기장", "sido": "전남", "sigungu": "여수시", "name": "망마경기장", "addr": "전남광주통합특별시 여수시 여천체육공원길 49", "lat": 34.758467, "lng": 127.680228, "owner": "여수시", "mgr": "여수시", "area": 9976.0, "year": 1997, "league": "", "team": "", "contact": "061-659-4672", "grade": "C등급"}, {"id": 177, "cat": "추천", "sport": "수영장", "sido": "경북", "sigungu": "포항시", "name": "포항수영장", "addr": "남구 희망대로 810", "lat": 36.008535, "lng": 129.360852, "owner": "포항시", "mgr": "포항시시설관리공단", "area": 4887.0, "year": 1985, "league": "", "team": "", "contact": "054-270-2798", "grade": "B등급"}, {"id": 178, "cat": "추천", "sport": "육상경기장", "sido": "경북", "sigungu": "포항시", "name": "포항종합운동장", "addr": "남구 희망대로 810", "lat": 36.008535, "lng": 129.360852, "owner": "포항시", "mgr": "포항시시설관리공단", "area": 17650.0, "year": 1985, "league": "", "team": "", "contact": "054-270-2798", "grade": "B등급"}, {"id": 179, "cat": "추천", "sport": "구기체육관", "sido": "경북", "sigungu": "포항시", "name": "포항 실내체육관", "addr": "포항시 남구 희망대로 810", "lat": 36.007819, "lng": 129.360445, "owner": "포항시", "mgr": "포항시시설관리공단", "area": 10054.0, "year": 1984, "league": "", "team": "", "contact": "054-270-2798", "grade": "B등급"}, {"id": 180, "cat": "추천", "sport": "사격장", "sido": "경북", "sigungu": "포항시", "name": "포항실내사격장", "addr": "북구 새천년대로 816", "lat": 36.045524, "lng": 129.359515, "owner": "포항시", "mgr": "위탁 (포항시사격연맹)", "area": 1726.0, "year": 1985, "league": "", "team": "", "contact": "054-270-2798", "grade": "B등급"}, {"id": 181, "cat": "추천", "sport": "육상경기장", "sido": "경북", "sigungu": "영천시", "name": "영천시민운동장", "addr": "교촌동 283-1", "lat": 35.96978, "lng": 128.92337, "owner": "영천시", "mgr": "체육시설사업소", "area": 11355.0, "year": 1990, "league": "", "team": "", "contact": "054-339-7480", "grade": ""}, {"id": 182, "cat": "추천", "sport": "생활체육관", "sido": "충북", "sigungu": "청주시", "name": "충북체육회관 체육관", "addr": "충청북도 청주시 상당구 단재로317번길 59-9", "lat": 36.603027, "lng": 127.505502, "owner": "충청북도", "mgr": "충청북도체육회", "area": 4856.0, "year": 1995, "league": "", "team": "", "contact": "043-220-3863", "grade": "B등급"}, {"id": 183, "cat": "추천", "sport": "육상경기장", "sido": "충북", "sigungu": "청주시", "name": "내수공설운동장", "addr": "충북 청주시 청원구 내수읍 도원세교로 343", "lat": 36.696736, "lng": 127.557352, "owner": "청주시", "mgr": "청주도시공사", "area": 954.0, "year": 1997, "league": "", "team": "", "contact": "043-201-2395", "grade": ""}, {"id": 184, "cat": "추천", "sport": "테니스장", "sido": "충북", "sigungu": "청주시", "name": "청주국제테니스장", "addr": "충북 청주시 상당구 호미로 242", "lat": 36.630874, "lng": 127.511584, "owner": "청주시", "mgr": "청주시시설관리공단", "area": 1071.0, "year": 2001, "league": "", "team": "", "contact": "043-201-2395", "grade": "B등급"}, {"id": 185, "cat": "추천", "sport": "생활체육관", "sido": "충북", "sigungu": "청주시", "name": "올림픽기념 국민생활관", "addr": "서원구 흥덕로 61", "lat": 36.640974, "lng": 127.469668, "owner": "청주시", "mgr": "청주도시공사", "area": 6628.0, "year": 1990, "league": "", "team": "", "contact": "043-201-2395", "grade": "B등급"}, {"id": 186, "cat": "추천", "sport": "롤러스케이트장", "sido": "충북", "sigungu": "청주시", "name": "청주인라인 롤러경기장", "addr": "서원구 흥덕로 61", "lat": 36.640974, "lng": 127.469668, "owner": "청주시", "mgr": "청주도시공사", "area": 3686.0, "year": 1990, "league": "", "team": "", "contact": "043-201-2395", "grade": "B등급"}, {"id": 187, "cat": "추천", "sport": "사격장", "sido": "충북", "sigungu": "청주시", "name": "청주종합사격장", "addr": "충북 청주시 청원구 내수읍 도원세교로 369 청주종합사격장", "lat": 36.697728, "lng": 127.559038, "owner": "청주시", "mgr": "청주도시공사", "area": 8402.0, "year": 1990, "league": "", "team": "", "contact": "043-201-2395", "grade": "C등급"}, {"id": 188, "cat": "추천", "sport": "양궁장", "sido": "충북", "sigungu": "청주시", "name": "김수녕양궁장", "addr": "충북 청주시 상당구 1순환로1514번길 89", "lat": 36.628451, "lng": 127.527827, "owner": "청주시", "mgr": "청주도시공사", "area": 1316.0, "year": 1994, "league": "", "team": "", "contact": "043-201-2395", "grade": ""}, {"id": 189, "cat": "추천", "sport": "조정카누장", "sido": "충북", "sigungu": "진천군", "name": "초평카누경기장", "addr": "초평면 화산리 산75-2", "lat": 36.818158, "lng": 127.509991, "owner": "진천군", "mgr": "위탁 (충북카누연맹)", "area": 877.9, "year": 2004, "league": "", "team": "", "contact": "043-539-3615", "grade": "B등급"}, {"id": 190, "cat": "추천", "sport": "테니스장", "sido": "부산", "sigungu": "해운대구", "name": "올림픽기념 국민생활관 (테니스장)", "addr": "부산광역시  해운대구 우2동 1127-37", "lat": 35.167482, "lng": 129.137644, "owner": "부산광역시", "mgr": "부산광역시 생활체육문화센터", "area": 6959.7, "year": 1999, "league": "", "team": "", "contact": "051-888-7802", "grade": "C등급"}, {"id": 191, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "양천구", "name": "서부여성발전센터 수영장", "addr": "서울특별시 양천구 남부순환로 371", "lat": 37.534244, "lng": 126.829856, "owner": "서울시", "mgr": "위탁(재대한구세군유지 재단법인)", "area": 3472.0, "year": 1997, "league": "", "team": "", "contact": "02-2133-5338", "grade": "B등급"}, {"id": 192, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "광진구", "name": "서울동부여성발전센터 수영장", "addr": "서울특별시 광진구 아차산로30길 36", "lat": 37.539393, "lng": 127.066722, "owner": "서울시", "mgr": "위탁(학교법인레마학원)", "area": 7406.0, "year": 2002, "league": "", "team": "", "contact": "02-2133-5338", "grade": "B등급"}, {"id": 193, "cat": "추천", "sport": "생활체육관", "sido": "서울", "sigungu": "종로구", "name": "올림픽기념 국민생활관", "addr": "서울특별시 종로구 성균관로 91", "lat": 37.59049, "lng": 126.99878, "owner": "종로구", "mgr": "종로구 시설관리공단", "area": 12127.0, "year": 1991, "league": "", "team": "", "contact": "02-2148-1884", "grade": "C등급"}, {"id": 194, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "종로구", "name": "올림픽기념국민생활관 수영장", "addr": "서울특별시 종로구 성균관로 91 지하1층", "lat": 37.590342, "lng": 126.998789, "owner": "종로구", "mgr": "종로구 시설관리공단", "area": 12127.0, "year": 1991, "league": "", "team": "", "contact": "02-2148-1884", "grade": "C등급"}, {"id": 195, "cat": "추천", "sport": "생활체육관", "sido": "서울", "sigungu": "종로구", "name": "종로문화체육센터", "addr": "서울특별시 종로구 인왕산로1길 21", "lat": 37.57431, "lng": 126.96464, "owner": "종로구", "mgr": "종로구 시설관리공단", "area": 6756.1, "year": 2007, "league": "", "team": "", "contact": "02-2148-1884", "grade": "B등급"}, {"id": 196, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "종로구", "name": "종로문화체육센터 수영장", "addr": "서울특별시 종로구 인왕산로1길 21, 지하1층", "lat": 37.574393, "lng": 126.964678, "owner": "종로구", "mgr": "종로구 시설관리공단", "area": 6756.1, "year": 2007, "league": "", "team": "", "contact": "02-2148-1884", "grade": "B등급"}, {"id": 197, "cat": "추천", "sport": "생활체육관", "sido": "서울", "sigungu": "종로구", "name": "종로구민회관", "addr": "서울특별시 종로구 지봉로5길 7-5", "lat": 37.573459, "lng": 127.014386, "owner": "종로구", "mgr": "종로구 시설관리공단", "area": 11262.0, "year": 2000, "league": "", "team": "", "contact": "02-2148-1884", "grade": "C등급"}, {"id": 198, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "종로구", "name": "종로구민회관 수영장", "addr": "서울특별시 종로구 지봉로5길 7-5 지하1층", "lat": 37.573611, "lng": 127.014382, "owner": "종로구", "mgr": "종로구 시설관리공단", "area": 11262.0, "year": 2000, "league": "", "team": "", "contact": "02-2148-1884", "grade": "C등급"}, {"id": 199, "cat": "추천", "sport": "골프연습장", "sido": "서울", "sigungu": "종로구", "name": "종로구민회관 골프연습장", "addr": "서울특별시 종로구 지봉로5길 7-5", "lat": 37.573459, "lng": 127.014386, "owner": "종로구", "mgr": "민간위탁", "area": 11262.0, "year": 2000, "league": "", "team": "", "contact": "02-2148-1884", "grade": "C등급"}, {"id": 200, "cat": "추천", "sport": "생활체육관", "sido": "서울", "sigungu": "강동구", "name": "온조대왕문화체육관", "addr": "서울특별시 강동구 고덕로 285", "lat": 37.556767, "lng": 127.157457, "owner": "강동구", "mgr": "강동구 도시관리공단", "area": 7954.0, "year": 2003, "league": "", "team": "", "contact": "02-3425-5274", "grade": "B등급"}, {"id": 201, "cat": "추천", "sport": "생활체육관", "sido": "서울", "sigungu": "강동구", "name": "서울장애인종합복지관", "addr": "서울시 강동구 고덕로 201", "lat": 37.554918, "lng": 127.147931, "owner": "서울시", "mgr": "서울시 장애인자립지원과", "area": 1881.6, "year": 1997, "league": "", "team": "", "contact": "02-3425-6122", "grade": ""}, {"id": 202, "cat": "추천", "sport": "생활체육관", "sido": "서울", "sigungu": "강서구", "name": "강서구민 올림픽 체육센터", "addr": "서울특별시 강서구 화곡로65길 62", "lat": 37.559658, "lng": 126.850547, "owner": "강서구", "mgr": "강서구시설관리공단", "area": 11357.0, "year": 2000, "league": "", "team": "", "contact": "02-2600-5427", "grade": "B등급"}, {"id": 203, "cat": "추천", "sport": "생활체육관", "sido": "서울", "sigungu": "동작구", "name": "흑석체육센터", "addr": "서울특별시 동작구 현충로 73", "lat": 37.510071, "lng": 126.963428, "owner": "동작구", "mgr": "동작구시설관리공단", "area": 3629.0, "year": 1998, "league": "", "team": "", "contact": "02-820-9435", "grade": ""}, {"id": 204, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "동작구", "name": "흑석체육센터 수영장", "addr": "서울 동작 현충로 73", "lat": 37.510058, "lng": 126.963464, "owner": "동작구", "mgr": "동작구 도시시설관리공단", "area": 3629.0, "year": 1998, "league": "", "team": "", "contact": "02-820-9435", "grade": ""}, {"id": 205, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "동작구", "name": "동작구민체육센터 수영장", "addr": "서울 동작 여의대방로16길 53", "lat": 37.494625, "lng": 126.916759, "owner": "동작구", "mgr": "동작구 도시시설관리공단", "area": 8650.0, "year": 2002, "league": "", "team": "", "contact": "02-820-9435", "grade": "B등급"}, {"id": 206, "cat": "추천", "sport": "골프연습장", "sido": "서울", "sigungu": "동작구", "name": "동작구민체육센터 골프연습장", "addr": "서울 동작 여의대방로16길 53", "lat": 37.494625, "lng": 126.916759, "owner": "동작구", "mgr": "동작구시설관리공단", "area": 8650.0, "year": 2002, "league": "", "team": "", "contact": "02-820-9435", "grade": "B등급"}, {"id": 207, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "관악구", "name": "관악구민 종합체육센터 수영장", "addr": "서울특별시 관악구 낙성대로3길 37", "lat": 37.472872, "lng": 126.959935, "owner": "관악구", "mgr": "관악구시설관리공단", "area": 6985.0, "year": 2000, "league": "", "team": "", "contact": "02-879-5992", "grade": ""}, {"id": 208, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "관악구", "name": "신림체육센터 수영장", "addr": "난곡로58길 13", "lat": 37.480075, "lng": 126.916019, "owner": "관악구", "mgr": "관악구시설관리공단", "area": 1978.0, "year": 2006, "league": "", "team": "", "contact": "02-879-5992", "grade": ""}, {"id": 209, "cat": "추천", "sport": "수영장", "sido": "서울", "sigungu": "관악구", "name": "관악청소년센터 수영장", "addr": "서울특별시 관악구 신림로23길17", "lat": 37.470244, "lng": 126.935243, "owner": "관악구", "mgr": "관악구시설관리공단", "area": 4941.0, "year": 1995, "league": "", "team": "", "contact": "02-879-6143", "grade": ""}, {"id": 210, "cat": "신규", "sport": "육상경기장", "sido": "부산", "sigungu": "연제구", "name": "부산아시아드 주경기장", "addr": "거제2동 1300", "lat": 35.190083, "lng": 129.05833, "owner": "부산시", "mgr": "체육시설관리사업소", "area": 92707.0, "year": 2001, "league": "", "team": "", "contact": "515002143", "grade": ""}, {"id": 211, "cat": "신규", "sport": "빙상장", "sido": "경기", "sigungu": "안양시", "name": "안양실내체육관 실내빙상장", "addr": "경기도 안양시 동안구 비산3동 1023", "lat": 37.40507, "lng": 126.94669, "owner": "안양시", "mgr": "안양도시공사", "area": 45451.0, "year": 2000, "league": "", "team": "", "contact": "031-8045-5603", "grade": ""}, {"id": 212, "cat": "신규", "sport": "야구장", "sido": "서울", "sigungu": "송파구", "name": "잠실 야구장", "addr": "잠실동10", "lat": 37.51638, "lng": 127.073583, "owner": "서울시", "mgr": "체육시설사업소 (위탁 : LG,두산)", "area": 45312.0, "year": 1982, "league": "", "team": "", "contact": "02-2240-8835", "grade": ""}, {"id": 213, "cat": "신규", "sport": "싸이클경기장", "sido": "경남", "sigungu": "창원시", "name": "창원 자전거(경륜)경기장", "addr": "원이대로 470", "lat": 35.232078, "lng": 128.668005, "owner": "창원시 경상남도", "mgr": "창원레포츠파크", "area": 42339.0, "year": 2000, "league": "", "team": "", "contact": "552391052", "grade": "C등급"}, {"id": 214, "cat": "신규", "sport": "육상경기장", "sido": "울산", "sigungu": "중구", "name": "울산종합운동장", "addr": "중구 염포로 55", "lat": 35.562252, "lng": 129.348009, "owner": "울산시", "mgr": "울산시설공단", "area": 37120.0, "year": 2005, "league": "", "team": "", "contact": "522293826", "grade": ""}, {"id": 215, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "중구", "name": "충무아트홀 스포츠센터 수영장", "addr": "서울특별시 중구 퇴계로 387", "lat": 37.56574, "lng": 127.014699, "owner": "중구", "mgr": "중구 시설관리공단", "area": 36726.0, "year": 2005, "league": "", "team": "", "contact": "2280-8405", "grade": ""}, {"id": 216, "cat": "신규", "sport": "골프연습장", "sido": "서울", "sigungu": "중구", "name": "충무아트홀 스포츠센터 골프연습장", "addr": "서울특별시 중구 퇴계로 387", "lat": 37.56574, "lng": 127.014699, "owner": "중구", "mgr": "중구시설관리공단", "area": 36726.0, "year": 2005, "league": "", "team": "", "contact": "2280-8405", "grade": ""}, {"id": 217, "cat": "신규", "sport": "축구장", "sido": "경기", "sigungu": "안양시", "name": "안양종합운동장 축구장", "addr": "경기도 안양시 동안구 평촌대로 429", "lat": 37.409813, "lng": 126.950125, "owner": "안양시", "mgr": "안양도시공사", "area": 30205.0, "year": 1986, "league": "", "team": "", "contact": "031-8045-5603", "grade": "C등급"}, {"id": 218, "cat": "신규", "sport": "육상경기장", "sido": "강원", "sigungu": "태백시", "name": "태백종합경기장 육상경기장", "addr": "황지동 244-3", "lat": 37.163376, "lng": 128.986184, "owner": "태백시", "mgr": "태백시", "area": 18260.0, "year": 1992, "league": "", "team": "", "contact": "335507140", "grade": "C등급"}, {"id": 219, "cat": "신규", "sport": "축구장", "sido": "강원", "sigungu": "태백시", "name": "태백종합경기장 축구장", "addr": "강원특별자치도 태백시 문곡동 13-2", "lat": 37.136978, "lng": 129.002449, "owner": "태백시", "mgr": "태백시", "area": 18260.0, "year": 1992, "league": "", "team": "", "contact": "335507140", "grade": "C등급"}, {"id": 220, "cat": "신규", "sport": "골프연습장", "sido": "경기", "sigungu": "광명시", "name": "광명 골프연습장", "addr": "경기도 광명시 안현로 81(하안동)", "lat": 37.467605, "lng": 126.880321, "owner": "광명시", "mgr": "광명도시공사", "area": 17263.0, "year": 2000, "league": "", "team": "", "contact": "02-2680-6360", "grade": ""}, {"id": 221, "cat": "신규", "sport": "수영장", "sido": "강원", "sigungu": "춘천시", "name": "올림픽기념국민생활관 수영장", "addr": "효자동 산40-2", "lat": 37.872728, "lng": 127.728541, "owner": "춘천시", "mgr": "춘천도시공사", "area": 17070.0, "year": 1991, "league": "", "team": "", "contact": "332401748", "grade": "C등급"}, {"id": 222, "cat": "신규", "sport": "축구장", "sido": "경남", "sigungu": "창원시", "name": "창원종합사격장내 축구장", "addr": "퇴촌동 산28", "lat": 35.251527, "lng": 128.6862, "owner": "창원시", "mgr": "창원시설공단", "area": 13000.0, "year": 1981, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 223, "cat": "신규", "sport": "수영장", "sido": "경북", "sigungu": "김천시", "name": "김천 실내수영장", "addr": "삼락동 488-1", "lat": 36.140735, "lng": 128.087307, "owner": "김천시", "mgr": "김천시시설관리공단", "area": 12579.0, "year": 2006, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 224, "cat": "신규", "sport": "사격장", "sido": "경남", "sigungu": "창원시", "name": "창원종합사격장", "addr": "퇴촌동 산 28번지", "lat": 35.251527, "lng": 128.6862, "owner": "창원시", "mgr": "창원시설공단", "area": 12132.0, "year": 1982, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 225, "cat": "신규", "sport": "생활체육관", "sido": "대구", "sigungu": "동구", "name": "아양아트센터 체육관", "addr": "대구광역시 동구 효동로2길 24", "lat": 35.879748, "lng": 128.65184, "owner": "동구", "mgr": "동구문화재단", "area": 11978.0, "year": 2004, "league": "", "team": "", "contact": "536624144", "grade": ""}, {"id": 226, "cat": "신규", "sport": "수영장", "sido": "대구", "sigungu": "동구", "name": "아양아트센터 실내수영장", "addr": "대구광역시 동구 효동로2길 24", "lat": 35.879748, "lng": 128.65184, "owner": "동구", "mgr": "동구 (위탁:동구문화재단)", "area": 11978.0, "year": 2004, "league": "", "team": "", "contact": "536624144", "grade": ""}, {"id": 227, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "중구", "name": "충무아트홀스포츠센터", "addr": "서울특별시 중구 퇴계로 387", "lat": 37.56574, "lng": 127.014699, "owner": "중구", "mgr": "중구 시설관리공단", "area": 10732.0, "year": 2005, "league": "", "team": "", "contact": "2280-8405", "grade": ""}, {"id": 228, "cat": "신규", "sport": "육상경기장", "sido": "제주", "sigungu": "서귀포시", "name": "남원생활체육관 주경기장", "addr": "제주특별자치도 서귀포시 남원읍 태위로 551-27", "lat": 33.277405, "lng": 126.703351, "owner": "제주특별 자 치 도", "mgr": "서귀포시 (남원읍)", "area": 10436.0, "year": 1993, "league": "", "team": "", "contact": "064-760-4112", "grade": ""}, {"id": 229, "cat": "신규", "sport": "수영장", "sido": "강원", "sigungu": "원주시", "name": "원주국민체육센터 수영장", "addr": "강원특별자치도 원주시 남원로 551", "lat": 37.333829, "lng": 127.946302, "owner": "원주시", "mgr": "원주시시설관리공단", "area": 9994.0, "year": 2006, "league": "", "team": "", "contact": "337494742", "grade": ""}, {"id": 230, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "광명시", "name": "광명종합사회복지관", "addr": "경기도 광명시 오리로 1018(광명동)", "lat": 37.480919, "lng": 126.850429, "owner": "광명시", "mgr": "광명시 복지정책과", "area": 9960.9, "year": 2004, "league": "", "team": "", "contact": "02-2680-6760", "grade": "C등급"}, {"id": 231, "cat": "신규", "sport": "테니스장", "sido": "경기", "sigungu": "부천시", "name": "종합운동장 테니스장", "addr": "경기도 부천시 춘의동35", "lat": 37.50427, "lng": 126.796478, "owner": "부천시", "mgr": "부천시체육회", "area": 9917.0, "year": 2001, "league": "", "team": "", "contact": "032-625-2501", "grade": ""}, {"id": 232, "cat": "신규", "sport": "축구장", "sido": "경기", "sigungu": "수원시", "name": "수원종합운동장 인조잔디구장", "addr": "경기도 수원시 경수대로 893", "lat": 37.297775, "lng": 127.011366, "owner": "수원시", "mgr": "위탁 (수원도시공사)", "area": 9771.0, "year": 2000, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 233, "cat": "신규", "sport": "수영장", "sido": "전북", "sigungu": "전주시", "name": "전주 완산수영장", "addr": "전주시 완산구 쑥고개로 366-7", "lat": 35.802655, "lng": 127.106198, "owner": "전주시", "mgr": "시설관리공단", "area": 8887.0, "year": 2004, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 234, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "성남시", "name": "탄천종합운동장체육회관 수영장", "addr": "경기도 성남시 분당구 야탑동 486", "lat": 37.410918, "lng": 127.120709, "owner": "성남시", "mgr": "성남도시개발공사", "area": 8877.0, "year": 2001, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 235, "cat": "신규", "sport": "육상경기장", "sido": "충남", "sigungu": "보령시", "name": "보령종합경기장", "addr": "충청남도 보령시 남포면 보령남로 343", "lat": 36.314352, "lng": 126.605541, "owner": "보령시", "mgr": "보령시 (체육진흥과)", "area": 8801.0, "year": 1995, "league": "", "team": "", "contact": "419303343", "grade": ""}, {"id": 236, "cat": "신규", "sport": "축구장", "sido": "경기", "sigungu": "부천시", "name": "부천체육관 인조잔디구장", "addr": "경기도 부천시 중동 1024", "lat": 37.51341, "lng": 126.762622, "owner": "부천시", "mgr": "부천시체육회", "area": 8395.0, "year": 2007, "league": "", "team": "", "contact": "032-625-2501", "grade": ""}, {"id": 237, "cat": "신규", "sport": "생활체육관", "sido": "경기", "sigungu": "용인시", "name": "용인시청소년수련관 체육관", "addr": "경기도 용인시 처인구 중부대로 1199", "lat": 37.241014, "lng": 127.177895, "owner": "용인시", "mgr": "위탁 (청소년육성재단)", "area": 8216.0, "year": 2005, "league": "", "team": "", "contact": "031-6193-2267", "grade": ""}, {"id": 238, "cat": "신규", "sport": "생활체육관", "sido": "부산", "sigungu": "해운대구", "name": "부산한마음스포츠센터", "addr": "부산광역시 해운대구 세실로 175", "lat": 35.180614, "lng": 129.176431, "owner": "부산시", "mgr": "위탁 (부산시설공단)", "area": 7708.0, "year": 2007, "league": "", "team": "", "contact": "518883462", "grade": ""}, {"id": 239, "cat": "신규", "sport": "수영장", "sido": "강원", "sigungu": "원주시", "name": "근로자종합복지회관 수영장", "addr": "강원특별자치도 원주시 우산공단길 24", "lat": 37.375288, "lng": 127.940969, "owner": "원주시", "mgr": "원주시시설관리공단", "area": 7617.0, "year": 1999, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 240, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "송파구", "name": "서울곰두리체육센터", "addr": "서울특별시 송파구 동남로 271", "lat": 37.500515, "lng": 127.135446, "owner": "서울시 (장애인자립지원과)", "mgr": "위탁 (사)한국시각장애인협회", "area": 7603.0, "year": 1995, "league": "", "team": "", "contact": "02-449-0989", "grade": ""}, {"id": 241, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "송파구", "name": "서울곰두리체육센터 수영장", "addr": "서울특별시 송파구 동남로 271", "lat": 37.500515, "lng": 127.135446, "owner": "서울시", "mgr": "위탁 (사)한국시각장애인연합회", "area": 7603.0, "year": 1995, "league": "", "team": "", "contact": "02-449-0989", "grade": ""}, {"id": 242, "cat": "신규", "sport": "골프연습장", "sido": "서울", "sigungu": "송파구", "name": "서울곰두리체육센터 골프연습장", "addr": "서울특별시 송파구 동남로 271", "lat": 37.500515, "lng": 127.135446, "owner": "서울시", "mgr": "위탁(사)한국시각 장애인연합회", "area": 7603.0, "year": 1995, "league": "", "team": "", "contact": "02-449-0989", "grade": ""}, {"id": 243, "cat": "신규", "sport": "축구장", "sido": "경기", "sigungu": "부천시", "name": "북부수자원생태공원내 인조잔디구장", "addr": "경기도 부천시 대장동 434", "lat": 37.547339, "lng": 126.768735, "owner": "부천시", "mgr": "부천fc", "area": 7490.0, "year": 2005, "league": "", "team": "", "contact": "032-625-2501", "grade": ""}, {"id": 244, "cat": "신규", "sport": "생활체육관", "sido": "충남", "sigungu": "천안시", "name": "천안국민체육센터", "addr": "천안시 서북구 백석동 251", "lat": 36.819057, "lng": 127.115037, "owner": "천안시", "mgr": "천안시 (천안도시공사)", "area": 7338.0, "year": 2001, "league": "", "team": "", "contact": "415215752", "grade": ""}, {"id": 245, "cat": "신규", "sport": "생활체육관", "sido": "경기", "sigungu": "구리시", "name": "구리시청소년수련관", "addr": "구리시 인창동 673-4", "lat": 37.603769, "lng": 127.141819, "owner": "구리시", "mgr": "위탁(청소년수련관)", "area": 7333.0, "year": 2002, "league": "", "team": "", "contact": "031-550-2147", "grade": ""}, {"id": 246, "cat": "신규", "sport": "생활체육관", "sido": "경기", "sigungu": "성남시", "name": "정자청소년수련관 체육관", "addr": "경기도 성남시 분당구 정자동 6-1번지", "lat": 37.372766, "lng": 127.106408, "owner": "성남시", "mgr": "성남시청소년재단", "area": 7328.0, "year": 2004, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 247, "cat": "신규", "sport": "생활체육관", "sido": "강원", "sigungu": "춘천시", "name": "올림픽기념 국민생활관", "addr": "강원특별자치도 춘천시 효자상길5번길 11", "lat": 37.873096, "lng": 127.72842, "owner": "춘천시", "mgr": "춘천도시공사", "area": 7203.0, "year": 1991, "league": "", "team": "", "contact": "332401748", "grade": "C등급"}, {"id": 248, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "수원시", "name": "수원체육문화센터", "addr": "경기도 수원시 영통구 영통로 383(영통동)", "lat": 37.25864, "lng": 127.067885, "owner": "수원시", "mgr": "위탁 (수원YWCA)", "area": 7181.0, "year": 2002, "league": "", "team": "", "contact": "031-5191-2902", "grade": ""}, {"id": 249, "cat": "신규", "sport": "골프연습장", "sido": "경기", "sigungu": "수원시", "name": "수원체육문화센터 골프연습장", "addr": "경기도 수원시 영통구 영통로 383", "lat": 37.25864, "lng": 127.067885, "owner": "수원시", "mgr": "위탁 (YWCA 수원시지부)", "area": 7181.0, "year": 2002, "league": "", "team": "", "contact": "031-5191-2902", "grade": ""}, {"id": 250, "cat": "신규", "sport": "축구장", "sido": "경기", "sigungu": "부천시", "name": "종합운동장 보조구장", "addr": "경기도 부천시 춘의동 8", "lat": 37.503135, "lng": 126.798275, "owner": "부천시", "mgr": "부천도시공사", "area": 7140.0, "year": 2001, "league": "", "team": "", "contact": "032-625-2501", "grade": ""}, {"id": 251, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "수원시", "name": "버드내노인복지관", "addr": "경기도 수원시 권선로564번길 36", "lat": 37.261097, "lng": 127.012085, "owner": "수원시", "mgr": "위탁 (사회복지법인 수원중앙복지재단)", "area": 7114.9, "year": 2005, "league": "", "team": "", "contact": "031-5191-3092", "grade": ""}, {"id": 252, "cat": "신규", "sport": "구기체육관", "sido": "경남", "sigungu": "창원시", "name": "진해문화센터", "addr": "태백동 98", "lat": 35.169131, "lng": 128.65963, "owner": "창원시", "mgr": "창원문화재단", "area": 7025.0, "year": 1993, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 253, "cat": "신규", "sport": "육상경기장", "sido": "경기", "sigungu": "성남시", "name": "성남종합운동장", "addr": "경기도 성남시 성남동 3110번지", "lat": 37.432501, "lng": 127.138207, "owner": "성남시", "mgr": "성남도시개발공사", "area": 7023.0, "year": 1984, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 254, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "군포시", "name": "군포시청소년수련관 수영장", "addr": "경기도 군포시 금정동847-3", "lat": 37.359777, "lng": 126.934671, "owner": "군포시", "mgr": "위탁(군포시청소년수련관)", "area": 7015.0, "year": 2004, "league": "", "team": "", "contact": "031-390-0685", "grade": ""}, {"id": 255, "cat": "신규", "sport": "구기체육관", "sido": "강원", "sigungu": "원주시", "name": "치악체육관", "addr": "강원특별자치도 원주시 서원대로 279", "lat": 37.338577, "lng": 127.940746, "owner": "원주시", "mgr": "원주시시설관리공단", "area": 7012.9, "year": 1980, "league": "", "team": "", "contact": "337494717", "grade": ""}, {"id": 256, "cat": "신규", "sport": "생활체육관", "sido": "충남", "sigungu": "아산시", "name": "평생학습관", "addr": "충청남도 아산시 남부로 92", "lat": 36.770954, "lng": 126.992173, "owner": "아산시", "mgr": "아산시 (평생학습관)", "area": 6949.0, "year": 1992, "league": "", "team": "", "contact": "415373904", "grade": ""}, {"id": 257, "cat": "신규", "sport": "구기체육관", "sido": "전북", "sigungu": "전주시", "name": "전주 실내체육관", "addr": "전북특별자치도 전주시 덕진구 백제대로 567", "lat": 35.844589, "lng": 127.130362, "owner": "전주시", "mgr": "전주시시설관리공단", "area": 6946.0, "year": 1973, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 258, "cat": "신규", "sport": "수영장", "sido": "경남", "sigungu": "합천군", "name": "합천 실내수영장", "addr": "합천읍 합천리923-1", "lat": 35.562313, "lng": 128.151373, "owner": "합천군", "mgr": "위탁 (개인)", "area": 6796.0, "year": 1998, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 259, "cat": "신규", "sport": "생활체육관", "sido": "전북", "sigungu": "익산시", "name": "올림픽기념국민생활관", "addr": "남중동 86-3", "lat": 35.945672, "lng": 126.958175, "owner": "익산시", "mgr": "익산시도시관리공단", "area": 6725.0, "year": 1991, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 260, "cat": "신규", "sport": "수영장", "sido": "전북", "sigungu": "익산시", "name": "올림픽기념국민생활관 수영장", "addr": "사정동 164-2", "lat": 35.945251, "lng": 126.959028, "owner": "익산시", "mgr": "익산시도시관리공단", "area": 6725.0, "year": 1991, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 261, "cat": "신규", "sport": "생활체육관", "sido": "인천", "sigungu": "남동구", "name": "올림픽기념 국민생활관", "addr": "인천광역시 남동구 구월로 251", "lat": 37.456565, "lng": 126.718731, "owner": "인천시", "mgr": "위탁 (인천시체육회)", "area": 6619.3, "year": 1992, "league": "", "team": "", "contact": "440-4325", "grade": "C등급"}, {"id": 262, "cat": "신규", "sport": "수영장", "sido": "인천", "sigungu": "남동구", "name": "올림픽기념국민생활관 수영장", "addr": "인천광역시 남동구 구월로 251", "lat": 37.456565, "lng": 126.718731, "owner": "인천시", "mgr": "위탁 (인천시체육회)", "area": 6619.3, "year": 1992, "league": "", "team": "", "contact": "440-4325", "grade": "C등급"}, {"id": 263, "cat": "신규", "sport": "생활체육관", "sido": "대구", "sigungu": "달서구", "name": "올림픽기념 국민생활관", "addr": "대구광역시 달서구 학산로 130", "lat": 35.83313, "lng": 128.540556, "owner": "대구시", "mgr": "체육시설관리부 (위탁:대구공공시설공단)", "area": 6572.0, "year": 1991, "league": "", "team": "", "contact": "538038335", "grade": ""}, {"id": 264, "cat": "신규", "sport": "수영장", "sido": "대구", "sigungu": "달서구", "name": "올림픽기념국민생활관 수영장", "addr": "본동 산37-5", "lat": 35.833036, "lng": 128.540659, "owner": "대구시", "mgr": "체육시설관리부 (위탁:대구공공시설관리공단)", "area": 6572.0, "year": 1991, "league": "", "team": "", "contact": "538038335", "grade": ""}, {"id": 265, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "영등포구", "name": "신길종합사회복지관 체육관", "addr": "서울특별시 영등포구 영등포로84길 24-5", "lat": 37.51115, "lng": 126.921439, "owner": "영등포구", "mgr": "조계종사회복지재단", "area": 6509.0, "year": 2003, "league": "", "team": "", "contact": "02-831-2755", "grade": ""}, {"id": 266, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "영등포구", "name": "신길종합복지관 수영장", "addr": "서울특별시 영등포구 영등포로84길 24-5", "lat": 37.51115, "lng": 126.921439, "owner": "영등포구", "mgr": "위탁(대한불교조계종 사회복지재단)", "area": 6509.0, "year": 2003, "league": "", "team": "", "contact": "02-831-2755", "grade": ""}, {"id": 267, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "용산구", "name": "갈월종합사회복지관 체육관", "addr": "서울특별시 용산구 갈월동 51-19", "lat": 37.545835, "lng": 126.97483, "owner": "용산구", "mgr": "위탁 (한국장로교복지재단)", "area": 6358.0, "year": 2001, "league": "", "team": "", "contact": "070-4646-5013", "grade": ""}, {"id": 268, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "용산구", "name": "갈월종합사회복지관 수영장", "addr": "두텁바위로 25", "lat": 37.545817, "lng": 126.974823, "owner": "용산구", "mgr": "위탁 (한국장로교복지재단)", "area": 6358.0, "year": 2001, "league": "", "team": "", "contact": "070-4646-5013", "grade": ""}, {"id": 269, "cat": "신규", "sport": "테니스장", "sido": "전북", "sigungu": "전주시", "name": "덕진체련공원 테니스장", "addr": "전주시 덕진구 소리로 54", "lat": 35.853672, "lng": 127.141802, "owner": "전주시", "mgr": "전주시시설관리공단", "area": 6344.0, "year": 1991, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 270, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "군포시", "name": "군포시노동종합복지관 수영장", "addr": "경기도 군포시 당동981", "lat": 37.345096, "lng": 126.936349, "owner": "군포시", "mgr": "한국노총 경기중부지역지부", "area": 6334.0, "year": 2007, "league": "", "team": "", "contact": "031-390-0977", "grade": ""}, {"id": 271, "cat": "신규", "sport": "육상경기장", "sido": "경남", "sigungu": "함양군", "name": "함양종합운동장", "addr": "함양읍 백연리 449-2", "lat": 35.520903, "lng": 127.717516, "owner": "함양군", "mgr": "함양군", "area": 6318.0, "year": 1991, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 272, "cat": "신규", "sport": "수영장", "sido": "경남", "sigungu": "밀양시", "name": "밀양스포츠센터 수영장", "addr": "밀양시 교동 1121-3", "lat": 35.50562, "lng": 128.745131, "owner": "밀양시", "mgr": "밀양시시설관리공단 (위탁)", "area": 6184.0, "year": 2003, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 273, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "안양시", "name": "안양실내체육관 수영장", "addr": "경기도 안양시 비산3동 1023", "lat": 37.40507, "lng": 126.94669, "owner": "안양시", "mgr": "안양도시공사", "area": 5980.0, "year": 1989, "league": "", "team": "", "contact": "031-8045-5603", "grade": "C등급"}, {"id": 274, "cat": "신규", "sport": "구기체육관", "sido": "강원", "sigungu": "동해시", "name": "동해체육관", "addr": "강원특별자치도 동해시 덕골길 10", "lat": 37.516049, "lng": 129.102238, "owner": "동해시", "mgr": "시설관리공단", "area": 5843.0, "year": 1999, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 275, "cat": "신규", "sport": "사격장", "sido": "강원", "sigungu": "동해시", "name": "동해실내체육관 사격장", "addr": "강원특별자치도 동해시 덕골길 10", "lat": 37.516049, "lng": 129.102238, "owner": "동해시", "mgr": "시설관리공단", "area": 5843.0, "year": 1999, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 276, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "양천구", "name": "양천 주민편익시설", "addr": "서울특별시 양천구 목동서로 20", "lat": 37.540303, "lng": 126.883992, "owner": "서울시 (자원회수시설과)", "mgr": "위탁(서울기독청소년회 유지재단)", "area": 5842.0, "year": 1999, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 277, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "양천구", "name": "양천주민편익시설 수영장", "addr": "양천구 목동서로 20", "lat": 37.540303, "lng": 126.883992, "owner": "서울시 (자원회수시설과)", "mgr": "서울YMCA", "area": 5841.0, "year": 1999, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 278, "cat": "신규", "sport": "수영장", "sido": "대구", "sigungu": "북구", "name": "북구 청소년회관", "addr": "대구광역시 북구 검단로 71-17", "lat": 35.905783, "lng": 128.616051, "owner": "북구", "mgr": "북구 (위탁:(재)대구시북구청소년회관)", "area": 5794.0, "year": 2000, "league": "", "team": "", "contact": "536653954", "grade": ""}, {"id": 279, "cat": "신규", "sport": "축구장", "sido": "경기", "sigungu": "부천시", "name": "소사2배수지 천연잔디구장", "addr": "경기도 부천시 소사본동 산55", "lat": 37.464932, "lng": 126.796784, "owner": "부천시", "mgr": "부천시체육회", "area": 5760.0, "year": 1992, "league": "", "team": "", "contact": "032-625-2501", "grade": ""}, {"id": 280, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "수원시", "name": "서수원주민편익시설 (흰여울수영장)", "addr": "경기도 수원시 권선구 매송고색로 620(고색동)", "lat": 37.247749, "lng": 126.972886, "owner": "수원시", "mgr": "위탁 (수원YMCA)", "area": 5424.4, "year": 2006, "league": "", "team": "", "contact": "031-5191-2902", "grade": ""}, {"id": 281, "cat": "신규", "sport": "롤러스케이트장", "sido": "경기", "sigungu": "수원시", "name": "서수원주민편익시설", "addr": "경기도 수원시 권선구 매송고색로 620", "lat": 37.247749, "lng": 126.972886, "owner": "수원시", "mgr": "위탁 (수원YMCA)", "area": 5424.4, "year": 2006, "league": "", "team": "", "contact": "031-5191-2902", "grade": ""}, {"id": 282, "cat": "신규", "sport": "골프연습장", "sido": "경기", "sigungu": "수원시", "name": "서수원주민편익시설 골프연습장", "addr": "경기도 수원시 권선구 매송고색로 620", "lat": 37.247749, "lng": 126.972886, "owner": "수원시", "mgr": "위탁 (YWCA 수원시지부)", "area": 5424.4, "year": 2006, "league": "", "team": "", "contact": "031-5191-2902", "grade": ""}, {"id": 283, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "동대문구", "name": "동대문구민체육센터", "addr": "서울특별시 동대문구 장안벚꽃로 67", "lat": 37.566537, "lng": 127.073476, "owner": "동대문구", "mgr": "동대문구시설관리공단", "area": 5157.0, "year": 1992, "league": "", "team": "", "contact": "02-2127-4714", "grade": "C등급"}, {"id": 284, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "동대문구", "name": "동대문구민체육센터 수영장", "addr": "장안동 356", "lat": 37.567181, "lng": 127.073957, "owner": "동대문구", "mgr": "동대문구 시설관리공단", "area": 5157.0, "year": 1992, "league": "", "team": "", "contact": "02-2127-4714", "grade": "C등급"}, {"id": 285, "cat": "신규", "sport": "수영장", "sido": "경기", "sigungu": "광명시", "name": "여성비전센터 수영장", "addr": "경기도 광명시 오리로 366번길 6(소하동)", "lat": 37.434796, "lng": 126.880151, "owner": "광명시", "mgr": "위탁(광명도시공사)", "area": 5155.0, "year": 1997, "league": "", "team": "", "contact": "02-2680-6764", "grade": ""}, {"id": 286, "cat": "신규", "sport": "수영장", "sido": "경북", "sigungu": "의성군", "name": "의성청소년센터 수영장", "addr": "의성읍 충효로 68", "lat": 36.354813, "lng": 128.704801, "owner": "의성군", "mgr": "의성군", "area": 4577.0, "year": 2007, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 287, "cat": "신규", "sport": "수영장", "sido": "강원", "sigungu": "원주시", "name": "원주시농민문화체육센터 수영장", "addr": "강원특별자치도 원주시 문막읍 건등로 21", "lat": 37.313485, "lng": 127.818131, "owner": "원주시", "mgr": "원주시", "area": 4387.0, "year": 2001, "league": "", "team": "", "contact": "337374730", "grade": "C등급"}, {"id": 288, "cat": "신규", "sport": "축구장", "sido": "전북", "sigungu": "전주시", "name": "전주덕진체련공원 축구장", "addr": "전주시 덕진구 소리로 54", "lat": 35.853672, "lng": 127.141802, "owner": "전주시", "mgr": "전주시 시설관리공단", "area": 4266.0, "year": 2004, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 289, "cat": "신규", "sport": "구기체육관", "sido": "충남", "sigungu": "보령시", "name": "대천 체육관", "addr": "보령시 죽정동 432-6", "lat": 36.356891, "lng": 126.606367, "owner": "보령시", "mgr": "보령시 (체육진흥과)(041-930-3342)", "area": 4103.0, "year": 1996, "league": "", "team": "", "contact": "419303342", "grade": ""}, {"id": 290, "cat": "신규", "sport": "게이트볼장", "sido": "충남", "sigungu": "천안시", "name": "신방체육관 게이트볼장", "addr": "천안시 동남구 신방동 115", "lat": 36.785291, "lng": 127.129329, "owner": "천안시", "mgr": "천안시 (체육진흥과)", "area": 3958.0, "year": 2005, "league": "", "team": "", "contact": "415215752", "grade": ""}, {"id": 291, "cat": "신규", "sport": "생활체육관", "sido": "전북", "sigungu": "전주시", "name": "체련공원 배드민턴장", "addr": "전주시 덕진구 소리로 54", "lat": 35.853672, "lng": 127.141802, "owner": "전주시", "mgr": "전주시설관리공단", "area": 3916.0, "year": 2007, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 292, "cat": "신규", "sport": "구기체육관", "sido": "제주", "sigungu": "서귀포시", "name": "남원 생활체육관", "addr": "남원읍 남원리 2337-1", "lat": 33.27796, "lng": 126.704391, "owner": "제주특별자치도", "mgr": "서귀포시 (남원읍)", "area": 3850.7, "year": 1987, "league": "", "team": "", "contact": "064-760-4112", "grade": "C등급"}, {"id": 293, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "용산구", "name": "효창종합사회복지관 체육관", "addr": "서울특별시 용산구 효창원로 146-12", "lat": 37.541144, "lng": 126.963101, "owner": "용산구", "mgr": "위탁(기독교한국침례회 유지재단)", "area": 3840.5, "year": 1998, "league": "", "team": "", "contact": "070-4713-0020", "grade": "C등급"}, {"id": 294, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "용산구", "name": "효창종합사회복지관 수영장", "addr": "효창원로146-12", "lat": 37.541144, "lng": 126.963101, "owner": "용산구", "mgr": "위탁 (기독교한국침례회유지재단)", "area": 3840.5, "year": 1998, "league": "", "team": "", "contact": "070-4713-0020", "grade": "C등급"}, {"id": 295, "cat": "신규", "sport": "생활체육관", "sido": "제주", "sigungu": "제주시", "name": "제주국민체육센터", "addr": "제주특별자치도 제주시 사라봉동길 25", "lat": 33.514555, "lng": 126.546447, "owner": "제주특별 자 치 도", "mgr": "제주시(체육진흥과)", "area": 3735.0, "year": 2001, "league": "", "team": "", "contact": "064-728-3274", "grade": ""}, {"id": 296, "cat": "신규", "sport": "수영장", "sido": "충남", "sigungu": "천안시", "name": "국민체육센터 수영장", "addr": "천안시 서북구 백석동 251", "lat": 36.819057, "lng": 127.115037, "owner": "천안시", "mgr": "천안시(천안도시공사위탁)", "area": 3716.0, "year": 2001, "league": "", "team": "", "contact": "415215752", "grade": ""}, {"id": 297, "cat": "신규", "sport": "게이트볼장", "sido": "경북", "sigungu": "의성군", "name": "의성 전천후게이트볼장", "addr": "의성읍 충효로 116", "lat": 36.358426, "lng": 128.702071, "owner": "의성군", "mgr": "시설관리사업소", "area": 3489.0, "year": 2007, "league": "", "team": "", "contact": "8306944", "grade": ""}, {"id": 298, "cat": "신규", "sport": "축구장", "sido": "서울", "sigungu": "용산구", "name": "효창운동장", "addr": "효창동3번지", "lat": 37.543315, "lng": 126.961499, "owner": "서울시", "mgr": "체육시설관리사업소", "area": 3414.1, "year": 1960, "league": "", "team": "", "contact": "02-2240-8835", "grade": "C등급"}, {"id": 299, "cat": "신규", "sport": "수영장", "sido": "강원", "sigungu": "속초시", "name": "국민체육센터 수영장", "addr": "조양동 1083", "lat": 38.186588, "lng": 128.590802, "owner": "속초시", "mgr": "속초시", "area": 3385.8, "year": 2002, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 300, "cat": "신규", "sport": "빙상장", "sido": "경남", "sigungu": "김해시", "name": "시민스포츠센터 빙상장", "addr": "내동 1131", "lat": 35.243688, "lng": 128.869929, "owner": "김해시", "mgr": "김해문화재단", "area": 3184.0, "year": 2003, "league": "", "team": "", "contact": "553201278", "grade": ""}, {"id": 301, "cat": "신규", "sport": "구기체육관", "sido": "제주", "sigungu": "제주시", "name": "조천 체육관", "addr": "조천읍 조천리 1176-1", "lat": 33.539058, "lng": 126.642817, "owner": "제주특별자치도", "mgr": "제주시 (조천읍)", "area": 3182.0, "year": 1998, "league": "", "team": "", "contact": "064-728-8541", "grade": ""}, {"id": 302, "cat": "신규", "sport": "구기체육관", "sido": "충남", "sigungu": "천안시", "name": "장애인 종합체육관", "addr": "천안시 동남구 유량동 243-1", "lat": 36.813673, "lng": 127.169375, "owner": "천안시", "mgr": "천안시 (천안시장애인체육회)", "area": 2988.0, "year": 2007, "league": "", "team": "", "contact": "415215752", "grade": ""}, {"id": 303, "cat": "신규", "sport": "구기체육관", "sido": "제주", "sigungu": "서귀포시", "name": "천지학생체육관", "addr": "동홍동 1460-8", "lat": 33.257148, "lng": 126.560435, "owner": "제주특별자치도", "mgr": "서귀포시 (체육진흥과)", "area": 2810.0, "year": 1998, "league": "", "team": "", "contact": "064-760-3627", "grade": ""}, {"id": 304, "cat": "신규", "sport": "생활체육관", "sido": "충북", "sigungu": "청주시", "name": "내수국민체육센터", "addr": "청원구 초정약수로55", "lat": 36.733042, "lng": 127.52671, "owner": "청주시", "mgr": "위탁 (학교법인 주성학원)", "area": 2700.0, "year": 2005, "league": "", "team": "", "contact": "070-4044-8055", "grade": "C등급"}, {"id": 305, "cat": "신규", "sport": "롤러스케이트장", "sido": "강원", "sigungu": "강릉시", "name": "로울러스케이트장", "addr": "강원특별자치도 강릉시 종합운동장길 72-25", "lat": 37.772702, "lng": 128.892481, "owner": "강릉시", "mgr": "체육시설사업소 (강릉시스포츠클럽)", "area": 2667.0, "year": 1991, "league": "", "team": "", "contact": "336603379", "grade": ""}, {"id": 306, "cat": "신규", "sport": "투기체육관", "sido": "경북", "sigungu": "영천시", "name": "최무선관", "addr": "교촌동 336-2", "lat": 35.970465, "lng": 128.92207, "owner": "영천시", "mgr": "체육시설사업소", "area": 2645.0, "year": 2006, "league": "", "team": "", "contact": "054-339-7480", "grade": ""}, {"id": 307, "cat": "신규", "sport": "수영장", "sido": "충남", "sigungu": "보령시", "name": "보령 국민체육센터 수영장", "addr": "충청남도 보령시 보령남로 347", "lat": 36.313736, "lng": 126.603932, "owner": "보령시", "mgr": "보령시 (체육진흥과)", "area": 2436.0, "year": 2006, "league": "", "team": "", "contact": "419303340", "grade": ""}, {"id": 308, "cat": "신규", "sport": "수영장", "sido": "충북", "sigungu": "청주시", "name": "내수국민체육센터", "addr": "청원구 청암로 91-4", "lat": 36.725553, "lng": 127.540251, "owner": "청주시", "mgr": "위탁 (학교법인 주성학원)", "area": 2424.0, "year": 2005, "league": "", "team": "", "contact": "070-4044-8055", "grade": "C등급"}, {"id": 309, "cat": "신규", "sport": "구기체육관", "sido": "강원", "sigungu": "강릉시", "name": "주문진체육관", "addr": "강원특별자치도 강릉시 주문진읍 학교길 24", "lat": 37.879975, "lng": 128.82895, "owner": "강릉시", "mgr": "주문진읍사무소", "area": 2399.0, "year": 1986, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 310, "cat": "신규", "sport": "수영장", "sido": "경남", "sigungu": "김해시", "name": "시민스포츠센터 수영장", "addr": "내동 1131", "lat": 35.243688, "lng": 128.869929, "owner": "김해시", "mgr": "김해문화재단", "area": 2358.0, "year": 2003, "league": "", "team": "", "contact": "553201291", "grade": ""}, {"id": 311, "cat": "신규", "sport": "육상경기장", "sido": "충북", "sigungu": "음성군", "name": "음성종합운동장", "addr": "음성읍 읍내리 470-1", "lat": 36.931497, "lng": 127.686606, "owner": "음성군", "mgr": "음성군", "area": 2249.0, "year": 1990, "league": "", "team": "", "contact": "871-2484", "grade": "C등급"}, {"id": 312, "cat": "신규", "sport": "구기체육관", "sido": "경북", "sigungu": "영천시", "name": "영천 금호 체육관", "addr": "금호읍 교대리 127-2", "lat": 35.935162, "lng": 128.879587, "owner": "영천시", "mgr": "체육시설 관리사업소", "area": 2214.0, "year": 1987, "league": "", "team": "", "contact": "054-339-7480", "grade": ""}, {"id": 313, "cat": "신규", "sport": "구기체육관", "sido": "제주", "sigungu": "제주시", "name": "제주시 생활체육관", "addr": "동홍동 1460-8", "lat": 33.516462, "lng": 126.556836, "owner": "제주특별자치도", "mgr": "오현학원", "area": 2211.0, "year": 1998, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 314, "cat": "신규", "sport": "야구장", "sido": "대구", "sigungu": "북구", "name": "대구시민운동장 야구장", "addr": "북구 고성3가2", "lat": 35.881209, "lng": 128.586202, "owner": "대구시", "mgr": "체육시설관리부", "area": 2163.0, "year": 1948, "league": "", "team": "", "contact": "538038461", "grade": ""}, {"id": 315, "cat": "신규", "sport": "빙상장", "sido": "경북", "sigungu": "의성군", "name": "의성컬링센터(본관)", "addr": "의성읍 충효로 72", "lat": 36.354776, "lng": 128.703147, "owner": "의성군", "mgr": "청년정책과", "area": 2016.0, "year": 2006, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 316, "cat": "신규", "sport": "육상경기장", "sido": "경기", "sigungu": "평택시", "name": "평택 서부 공설운동장", "addr": "경기도 평택시 청북면 후사리 265-1", "lat": 37.031098, "lng": 126.943227, "owner": "평택시", "mgr": "평택시(안출 지역경제과)", "area": 1852.0, "year": 1996, "league": "", "team": "", "contact": "031-8024-8252", "grade": "C등급"}, {"id": 317, "cat": "신규", "sport": "수영장", "sido": "경남", "sigungu": "창원시", "name": "마산실내체육관내 수영장", "addr": "삼호로 63", "lat": 35.22195, "lng": 128.579528, "owner": "창원시", "mgr": "창원시설공단", "area": 1532.0, "year": 1989, "league": "", "team": "", "contact": "557120519", "grade": "D등급"}, {"id": 318, "cat": "신규", "sport": "생활체육관", "sido": "경북", "sigungu": "의성군", "name": "의성실내체육관", "addr": "의성읍 충효로 88", "lat": 36.355027, "lng": 128.702839, "owner": "의성군", "mgr": "시설관리사업소", "area": 1416.0, "year": 2000, "league": "", "team": "", "contact": "8306935", "grade": ""}, {"id": 319, "cat": "신규", "sport": "육상경기장", "sido": "부산", "sigungu": "연제구", "name": "부산아시아드 보조경기장", "addr": "거제2동 1300", "lat": 35.189558, "lng": 129.05575, "owner": "부산시", "mgr": "체육시설관리사업소", "area": 1408.0, "year": 2001, "league": "", "team": "", "contact": "515002143", "grade": ""}, {"id": 320, "cat": "신규", "sport": "투기체육관", "sido": "충북", "sigungu": "청주시", "name": "남궁유도회관", "addr": "서원구 흥덕로 55", "lat": 36.640303, "lng": 127.471898, "owner": "청주시", "mgr": "위탁 (충청북도유도회)", "area": 1253.0, "year": 1979, "league": "", "team": "", "contact": "043-284-7300", "grade": "C등급"}, {"id": 321, "cat": "신규", "sport": "육상경기장", "sido": "제주", "sigungu": "제주시", "name": "애향운동장", "addr": "오라1동 1163-4", "lat": 33.495502, "lng": 126.517837, "owner": "제주특별 자 치 도", "mgr": "제주시(체육진흥과)", "area": 1250.0, "year": 1984, "league": "", "team": "", "contact": "064-728-3274", "grade": ""}, {"id": 322, "cat": "신규", "sport": "육상경기장", "sido": "전북", "sigungu": "정읍시", "name": "정읍시 종합경기장", "addr": "정읍시 서부산업도로 138-5", "lat": 35.562123, "lng": 126.835275, "owner": "정읍시", "mgr": "정읍시", "area": 1179.0, "year": 1991, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 323, "cat": "신규", "sport": "축구장", "sido": "전북", "sigungu": "정읍시", "name": "종합경기장 축구장", "addr": "전북특별자치도 정읍시 서부산업도로 138-5", "lat": 35.562123, "lng": 126.835275, "owner": "정읍시", "mgr": "정읍시", "area": 1179.0, "year": 1991, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 324, "cat": "신규", "sport": "게이트볼장", "sido": "강원", "sigungu": "강릉시", "name": "강릉실내게이트볼장", "addr": "강원특별자치도 강릉시 수리골길17번길 22", "lat": 37.772447, "lng": 128.897922, "owner": "강릉시", "mgr": "위탁 (강릉게이트볼협회)", "area": 1164.0, "year": 2005, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 325, "cat": "신규", "sport": "사격장", "sido": "경북", "sigungu": "김천시", "name": "종합경기장 사격장", "addr": "삼락동 488-1", "lat": 36.140735, "lng": 128.087307, "owner": "김천시", "mgr": "김천시시설관리공단", "area": 1123.0, "year": 2000, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 326, "cat": "신규", "sport": "축구장", "sido": "경남", "sigungu": "함양군", "name": "함양종합운동장 축구장", "addr": "함양읍 백연리 449-2", "lat": 35.520903, "lng": 127.717516, "owner": "함양군", "mgr": "함양군", "area": 989.0, "year": 1991, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 327, "cat": "신규", "sport": "투기체육관", "sido": "대구", "sigungu": "북구", "name": "대구체육관 유도장", "addr": "산격동 1427-1", "lat": 35.893659, "lng": 128.603422, "owner": "대구시", "mgr": "체육시설관리부 (위탁:대구시유도회)", "area": 985.0, "year": 1980, "league": "", "team": "", "contact": "538038335", "grade": ""}, {"id": 328, "cat": "신규", "sport": "게이트볼장", "sido": "세종", "sigungu": "세종시", "name": "도계(장기)게이트볼장", "addr": "세종특별자치시 장군면 장척로 438-1", "lat": 36.499231, "lng": 127.208775, "owner": "세종시", "mgr": "시설관리공단", "area": 895.0, "year": 1997, "league": "", "team": "", "contact": "448504275", "grade": ""}, {"id": 329, "cat": "신규", "sport": "게이트볼장", "sido": "충남", "sigungu": "부여군", "name": "부여읍 게이트볼장", "addr": "충청남도 부여군 부여읍 성왕로 141", "lat": 36.278168, "lng": 126.904066, "owner": "부여군", "mgr": "부여군", "area": 845.0, "year": 2006, "league": "", "team": "", "contact": "418303974", "grade": ""}, {"id": 330, "cat": "신규", "sport": "수영장", "sido": "부산", "sigungu": "해운대구", "name": "부산한마음스포츠센터 수영장", "addr": "부산광역시 해운대구 세실로 175", "lat": 35.180614, "lng": 129.176431, "owner": "부산시", "mgr": "위탁 (부산시설공단)", "area": 812.0, "year": 2007, "league": "", "team": "", "contact": "518883462", "grade": ""}, {"id": 331, "cat": "신규", "sport": "투기체육관", "sido": "대구", "sigungu": "북구", "name": "대구체육관 부속 검도장", "addr": "산격동1427-1", "lat": 35.893659, "lng": 128.603422, "owner": "대구시", "mgr": "체육시설관리부 (위탁:대구시검도회)", "area": 795.0, "year": 1980, "league": "", "team": "", "contact": "538038335", "grade": ""}, {"id": 332, "cat": "신규", "sport": "게이트볼장", "sido": "세종", "sigungu": "세종시", "name": "전의면 게이트볼장", "addr": "세종특별자치시 전의면 동신길 10", "lat": 36.680004, "lng": 127.208356, "owner": "세종시", "mgr": "시설관리공단", "area": 785.0, "year": 1997, "league": "", "team": "", "contact": "448504276", "grade": ""}, {"id": 333, "cat": "신규", "sport": "테니스장", "sido": "경북", "sigungu": "김천시", "name": "김천 테니스장", "addr": "삼락동 488-1", "lat": 36.140735, "lng": 128.087307, "owner": "김천시", "mgr": "김천시시설관리공단", "area": 714.0, "year": 2006, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 334, "cat": "신규", "sport": "국궁장", "sido": "경북", "sigungu": "김천시", "name": "종합경기장 궁도장", "addr": "삼락동 488-1", "lat": 36.140735, "lng": 128.087307, "owner": "김천시", "mgr": "김천시시설관리공단", "area": 615.0, "year": 2000, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 335, "cat": "신규", "sport": "게이트볼장", "sido": "강원", "sigungu": "양양군", "name": "손양면실내게이트볼장", "addr": "강원특별자치도 양양군 손양면 손중로 209", "lat": 38.060278, "lng": 128.641429, "owner": "양양군", "mgr": "양양군", "area": 598.0, "year": 2007, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 336, "cat": "신규", "sport": "축구장", "sido": "충남", "sigungu": "천안시", "name": "천안 종합운동장내 보조경기장", "addr": "천안시 서북구 번영로 208", "lat": 36.816789, "lng": 127.112607, "owner": "천안시", "mgr": "천안시 (천안도시공사)", "area": 563.0, "year": 2001, "league": "", "team": "", "contact": "415215752", "grade": ""}, {"id": 337, "cat": "신규", "sport": "게이트볼장", "sido": "충남", "sigungu": "천안시", "name": "쌍용1동 게이트볼장 (쌍용 배수지 게이트볼장)", "addr": "천안시 서북구 쌍용동 1038", "lat": 36.80424, "lng": 127.129186, "owner": "천안시", "mgr": "천안시 (체육진흥과)", "area": 500.0, "year": 2004, "league": "", "team": "", "contact": "415215752", "grade": ""}, {"id": 338, "cat": "신규", "sport": "수영장", "sido": "전남", "sigungu": "강진군", "name": "강진국민체육센터 수영장", "addr": "교촌리210-1", "lat": 34.647146, "lng": 126.78151, "owner": "강진군", "mgr": "강진군", "area": 1576.0, "year": 2002, "league": "", "team": "", "contact": "", "grade": ""}, {"id": 339, "cat": "신규", "sport": "육상경기장", "sido": "제주", "sigungu": "서귀포시", "name": "표선생활체육관 주경기장", "addr": "제주특별자치도 서귀포시 표선면 한마음초등로 399", "lat": 33.354566, "lng": 126.813866, "owner": "제주특별 자 치 도", "mgr": "서귀포시 (표선면)", "area": 11017.0, "year": 1998, "league": "", "team": "", "contact": "064-760-4414", "grade": ""}, {"id": 340, "cat": "신규", "sport": "롤러스케이트장", "sido": "전북", "sigungu": "전주시", "name": "전주 실내 인라인롤러경기장", "addr": "전주시 덕진구 보훈누리로 59", "lat": 35.855548, "lng": 127.126765, "owner": "전주시", "mgr": "전주시시설관리공단", "area": 3698.0, "year": 1991, "league": "", "team": "", "contact": "063-281-2938", "grade": ""}, {"id": 341, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "마포구", "name": "마포아트센터체육관", "addr": "서울특별시 마포구 대흥로20길 28", "lat": 37.54999, "lng": 126.94574, "owner": "마포구", "mgr": "위탁 (마포문화재단)", "area": 20716.0, "year": 2002, "league": "", "team": "", "contact": "02-3274-8655", "grade": ""}, {"id": 342, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "마포구", "name": "마포아트센터 수영장", "addr": "서울특별시 마포구 대흥로20길 28", "lat": 37.54999, "lng": 126.94574, "owner": "마포구", "mgr": "위탁 (마포문화재단)", "area": 20716.0, "year": 2002, "league": "", "team": "", "contact": "02-3274-8624", "grade": ""}, {"id": 343, "cat": "신규", "sport": "골프연습장", "sido": "서울", "sigungu": "마포구", "name": "마포아트센터 골프연습장", "addr": "서울특별시 마포구 대흥로20길 28", "lat": 37.54999, "lng": 126.94574, "owner": "마포구", "mgr": "마포구 마포문화재단", "area": 20716.0, "year": 2002, "league": "", "team": "", "contact": "02-3274-8519", "grade": ""}, {"id": 344, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "동대문구", "name": "동대문종합사회복지관", "addr": "서울특별시 동대문구 약령시로5길 22", "lat": 37.584028, "lng": 127.034196, "owner": "동대문구", "mgr": "위탁 (사회복지법인 삼육재단)", "area": 7464.0, "year": 2000, "league": "", "team": "", "contact": "02-2127-5034", "grade": ""}, {"id": 345, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "동대문구", "name": "동대문종합사회복지관 수영장", "addr": "서울특별시 동대문구 약령시로5길 22", "lat": 37.584028, "lng": 127.034196, "owner": "동대문구", "mgr": "위탁 (사회복지법인 삼육재단)", "area": 7464.0, "year": 2000, "league": "", "team": "", "contact": "02-2127-5034", "grade": ""}, {"id": 346, "cat": "신규", "sport": "생활체육관", "sido": "서울", "sigungu": "용산구", "name": "구립용산청소년센터", "addr": "서울특별시 용산구 이촌로71길 24", "lat": 37.521358, "lng": 126.97333, "owner": "용산구", "mgr": "용산구 시설관리공단", "area": 6497.0, "year": 2006, "league": "", "team": "", "contact": "02-2199-7002", "grade": ""}, {"id": 347, "cat": "신규", "sport": "수영장", "sido": "서울", "sigungu": "용산구", "name": "구립용산청소년센터 수영장", "addr": "서울특별시 용산구 이촌로71길 24", "lat": 37.521358, "lng": 126.97333, "owner": "용산구", "mgr": "용산구 시설관리공단", "area": 6497.0, "year": 2006, "league": "", "team": "", "contact": "02-2199-7002", "grade": ""}, {"id": 348, "cat": "신규", "sport": "축구장", "sido": "경기", "sigungu": "시흥시", "name": "정왕동 체육공원 축구장", "addr": "경기도 시흥시 정왕동 2160번지", "lat": 37.338491, "lng": 126.756396, "owner": "시흥시", "mgr": "시흥도시공사", "area": 22740.0, "year": 2007, "league": "", "team": "", "contact": "031-310-3160", "grade": ""}, {"id": 349, "cat": "신규", "sport": "육상경기장", "sido": "경기", "sigungu": "시흥시", "name": "정왕동 육상경기장", "addr": "경기도 시흥시 정왕동 2160번지", "lat": 37.338491, "lng": 126.756396, "owner": "시흥시", "mgr": "시흥도시공사", "area": 7860.0, "year": 2007, "league": "", "team": "", "contact": "031-310-3160", "grade": ""}, {"id": 350, "cat": "신규", "sport": "육상경기장", "sido": "경북", "sigungu": "김천시", "name": "김천시 종합운동장", "addr": "삼락동 488-1", "lat": 36.140735, "lng": 128.087307, "owner": "김천시", "mgr": "김천시시설관리공단", "area": 19761.0, "year": 2000, "league": "", "team": "", "contact": "054-421-1667", "grade": ""}];
+
+const METRO_SIDO = new Set(['서울','인천','경기']);
+const SIMPLE_SPORTS = ['게이트볼','국궁','테니스','배드민턴','족구','그라운드골프','파크골프','씨름'];
+const OUTDOOR_SPORTS = ['육상','축구','야구','테니스','국궁','게이트볼','파크골프','양궁','하키','승마','사격'];
+const STORAGE_KEY = 'kspo_safety_v8_prod_v1';
+
+let state = null;
+let undoStack = [];
+let currentMonth = '';
+let calViewMode = 'name'; // 'name' | 'region'
+let selectedSido = '전체';
+let mapEngine = 'none'; // 'naver' | 'leaflet'
+let naverMap = null, leafletMap = null;
+let mapMarkers = [];
+let naverInfoWin = null;
+let mobileMode = false;
+let pendingDrop = null;
+
+function defaultSeasonData(season) {
+  const isFirst = season.endsWith('상');
+  const yr = '20' + season.slice(0,2);
+  return {
+    startDate: isFirst ? `${yr}-02-02` : `${yr}-07-06`,
+    endDate: isFirst ? `${yr}-06-30` : `${yr}-11-30`,
+    assignments: {}, // facId -> { teamId, date }
+    statuses: {},    // facId -> '초안'|'협의중'|'공문발송'|'완료'
+    national: [],    // [{date, name}]
+    logs: []
+  };
+}
+
+function defaultState() {
+  return {
+    season: '27상',
+    rules: { thXL:30000, thL:10000, thM:1500, proMin1:true, simple033:true, stadium2:true, outsourceXL:false },
+    concepts: { c1Fri:true, c2Season:true, c3Cluster:true },
+    teams: [
+      { id:'A', name:'취약 A조', weight:100, offDays:[] },
+      { id:'B', name:'취약 B조', weight:100, offDays:[] },
+      { id:'C', name:'취약 C조', weight:100, offDays:[] },
+      { id:'D', name:'취약 D조', weight:60,  offDays:[2,3] } // 화(2),수(3) 불가
+    ],
+    blockedDates: ['2027-02-08','2027-02-09','2027-02-10','2027-03-01','2027-05-05','2027-05-13','2027-06-06'],
+    masterEffort: {}, // facId -> { days, manual:true, outsourced:bool } (4회차 승계)
+    masterNotes: {},  // facId -> string (4회차 승계)
+    seasons: {
+      '27상': defaultSeasonData('27상'),
+      '27하': defaultSeasonData('27하'),
+      '28상': defaultSeasonData('28상'),
+      '28하': defaultSeasonData('28하')
+    }
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      state = JSON.parse(raw);
+      return;
+    }
+  } catch(e){}
+  state = defaultState();
+  recalcAllEffort(false);
+  autoSchedule(state.season, state.concepts);
+  saveState();
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
+}
+
+function pushUndo() {
+  undoStack.push(JSON.stringify(state));
+  if (undoStack.length > 30) undoStack.shift();
+  document.getElementById('undoBtn').disabled = undoStack.length === 0;
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  state = JSON.parse(undoStack.pop());
+  document.getElementById('undoBtn').disabled = undoStack.length === 0;
+  saveState();
+  renderAll();
+  toast('↩ 이전 상태로 되돌렸습니다.');
+}
+
+function curSeason() { return state.seasons[state.season]; }
+
+function calcBaseEffort(f, r) {
+  let d = 0.33;
+  if (f.area >= r.thXL) d = 2.0;
+  else if (f.area >= r.thL) d = 1.0;
+  else if (f.area >= r.thM) d = 0.5;
+  else d = 0.33;
+
+  if (r.stadium2 && (f.name.includes('월드컵') || (f.sport.includes('야구') && f.area >= 15000))) d = 2.0;
+  if (r.proMin1 && f.cat === '프로' && d < 1.0) d = 1.0;
+  if (r.simple033 && SIMPLE_SPORTS.some(k => f.sport.includes(k)) && f.cat !== '프로') d = 0.33;
+  if (r.outsourceXL && d >= 2.0) d = 0.5;
+  return d;
+}
+
+function getEffort(facId) {
+  const m = state.masterEffort[facId];
+  if (m && typeof m.days === 'number') return m.days;
+  const f = RAW_FACILITIES.find(x => x.id === facId);
+  return f ? calcBaseEffort(f, state.rules) : 0.5;
+}
+
+function recalcAllEffort(keepManual) {
+  RAW_FACILITIES.forEach(f => {
+    if (keepManual && state.masterEffort[f.id]?.manual) return;
+    const d = calcBaseEffort(f, state.rules);
+    state.masterEffort[f.id] = { days: d, manual: false, outsourced: (state.rules.outsourceXL && d === 0.5 && f.area >= state.rules.thXL) };
+  });
+}
+
+function addLog(action, detail) {
+  const who = document.getElementById('editorName')?.value.trim() || '담당자';
+  const now = new Date();
+  const ts = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  curSeason().logs.unshift({ ts, who, season: state.season, action, detail });
+  if (curSeason().logs.length > 300) curSeason().logs.pop();
+}
+
+// Date utilities
+function parseDate(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function fmtDate(dt){ return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`; }
+function addDays(s, n){ const dt=parseDate(s); dt.setDate(dt.getDate()+n); return fmtDate(dt); }
+function getDow(s){ return parseDate(s).getDay(); } // 0 Sun..6 Sat
+function nextWorkday(s) {
+  let d = addDays(s, 1);
+  while (getDow(d) === 0 || getDow(d) === 6) d = addDays(d, 1);
+  return d;
+}
+
+function isDateBlockedForTeam(dateStr, team, concepts) {
+  const dow = getDow(dateStr);
+  if (dow === 0 || dow === 6) return true;
+  if (concepts.c1Fri && dow === 5) return true;
+  if (state.blockedDates.includes(dateStr)) return true;
+  if (team.offDays.includes(dow)) return true;
+  return false;
+}
+
+// Smart Scheduler (also used for A/B simulation)
+function simulateSchedule(seasonKey, concepts, startDateStr) {
+  const teams = state.teams;
+  const assigns = {};
+  const load = {}; // teamId -> dateStr -> usedDays
+  const teamTotal = {};
+  teams.forEach(t => { load[t.id] = {}; teamTotal[t.id] = 0; });
+
+  // Order facilities
+  let list = RAW_FACILITIES.map(f => ({
+    ...f,
+    days: getEffort(f.id),
+    isOutdoor: OUTDOOR_SPORTS.some(k => f.sport.includes(k)),
+    isWinterPro: (f.league.includes('KBL') || f.league.includes('KOVO') || f.league.includes('WKBL')),
+    isSummerPro: (f.league.includes('KBO') || f.league.includes('K리그'))
+  }));
+
+  list.sort((a, b) => {
+    if (concepts.c2Season) {
+      const pA = a.isSummerPro ? 0 : (a.isWinterPro ? 2 : (a.isOutdoor ? 1.5 : 1));
+      const pB = b.isSummerPro ? 0 : (b.isWinterPro ? 2 : (b.isOutdoor ? 1.5 : 1));
+      if (pA !== pB) return pA - pB;
+    }
+    if (concepts.c3Cluster) {
+      if (a.sido !== b.sido) return a.sido.localeCompare(b.sido, 'ko');
+      if (a.sigungu !== b.sigungu) return a.sigungu.localeCompare(b.sigungu, 'ko');
+    }
+    return b.days - a.days;
+  });
+
+  // Generate candidate dates (up to 240 days from start)
+  const candDates = [];
+  let cur = startDateStr;
+  for (let i = 0; i < 240; i++) {
+    const dow = getDow(cur);
+    if (dow >= 1 && dow <= 5 && !state.blockedDates.includes(cur)) candDates.push(cur);
+    cur = addDays(cur, 1);
+  }
+
+  let proConflicts = 0, coldOutdoor = 0;
+  let lastDate = startDateStr;
+
+  for (const f of list) {
+    // Pick team with lowest weighted load
+    const sortedTeams = [...teams].sort((a,b) => (teamTotal[a.id]/(a.weight||100)) - (teamTotal[b.id]/(b.weight||100)));
+    let placed = false;
+
+    for (const d of candDates) {
+      const m = parseInt(d.slice(5,7), 10);
+      if (concepts.c2Season && f.isOutdoor && m === 2) continue;
+      if (concepts.c2Season && f.isWinterPro && m <= 3) continue;
+
+      for (const t of sortedTeams) {
+        if (isDateBlockedForTeam(d, t, concepts)) continue;
+        const used1 = load[t.id][d] || 0;
+
+        if (f.days >= 2.0) {
+          const d2 = addDays(d, 1);
+          if (isDateBlockedForTeam(d2, t, concepts)) continue;
+          const used2 = load[t.id][d2] || 0;
+          if (used1 === 0 && used2 === 0) {
+            assigns[f.id] = { teamId: t.id, date: d };
+            load[t.id][d] = 1.0;
+            load[t.id][d2] = 1.0;
+            teamTotal[t.id] += 2.0;
+            if (d2 > lastDate) lastDate = d2;
+            placed = true;
+            break;
+          }
+        } else {
+          if (used1 + f.days <= 1.05) {
+            assigns[f.id] = { teamId: t.id, date: d };
+            load[t.id][d] = +(used1 + f.days).toFixed(2);
+            teamTotal[t.id] += f.days;
+            if (d > lastDate) lastDate = d;
+            placed = true;
+            break;
+          }
+        }
+      }
+      if (placed) break;
+    }
+
+    if (placed) {
+      const m = parseInt(assigns[f.id].date.slice(5,7), 10);
+      if (f.isOutdoor && m === 2) coldOutdoor++;
+      if ((f.isWinterPro && m <= 3) || (f.isSummerPro && m >= 4 && m <= 6)) proConflicts++;
+    }
+  }
+
+  // Count provincial overnights
+  let overnights = 0;
+  teams.forEach(t => {
+    const daysByDate = {};
+    Object.entries(assigns).forEach(([fid, a]) => {
+      if (a.teamId !== t.id) return;
+      const fac = RAW_FACILITIES.find(x => x.id === Number(fid));
+      if (!fac || METRO_SIDO.has(fac.sido)) return;
+      daysByDate[a.date] = true;
+      if (getEffort(fac.id) >= 2.0) daysByDate[addDays(a.date,1)] = true;
+    });
+    const dates = Object.keys(daysByDate).sort();
+    for (let i = 0; i < dates.length; i++) {
+      if (i + 1 < dates.length && addDays(dates[i], 1) === dates[i+1]) overnights++;
+    }
+  });
+
+  return { assigns, lastDate, proConflicts, coldOutdoor, overnights, count: Object.keys(assigns).length };
+}
+
+function autoSchedule(seasonKey, concepts) {
+  const sd = state.seasons[seasonKey];
+  const res = simulateSchedule(seasonKey, concepts, sd.startDate);
+  sd.assignments = res.assigns;
+  RAW_FACILITIES.forEach(f => { if (!sd.statuses[f.id]) sd.statuses[f.id] = '초안'; });
+  addLog('자동배치', `${res.count}개소 배치 완료 (예상 마감 ${res.lastDate})`);
+  currentMonth = sd.startDate.slice(0,7);
+}
+
+// Get occupied items for a team on a date (including day 2 of 2.0d facilities)
+function getCellItems(teamId, dateStr) {
+  const assigns = curSeason().assignments;
+  const items = [];
+  for (const [fidStr, a] of Object.entries(assigns)) {
+    if (a.teamId !== teamId) continue;
+    const fid = Number(fidStr);
+    const eff = getEffort(fid);
+    if (a.date === dateStr) {
+      items.push({ fid, part: eff >= 2.0 ? 1 : 0, eff: eff >= 2.0 ? 1.0 : eff });
+    } else if (eff >= 2.0 && addDays(a.date, 1) === dateStr) {
+      items.push({ fid, part: 2, eff: 1.0 });
+    }
+  }
+  return items;
+}
+
+function getAllMonths() {
+  const sd = curSeason();
+  const months = new Set();
+  const start = parseDate(sd.startDate);
+  for (let i = 0; i < 6; i++) {
+    const dt = new Date(start.getFullYear(), start.getMonth() + i, 1);
+    months.add(`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`);
+  }
+  Object.values(sd.assignments).forEach(a => months.add(a.date.slice(0,7)));
+  sd.national.forEach(n => months.add(n.date.slice(0,7)));
+  return [...months].sort();
+}
+
+// Render KPI
+function renderKPI() {
+  const sd = curSeason();
+  const assigned = Object.keys(sd.assignments).length;
+  const done = Object.values(sd.statuses).filter(s => s === '완료').length;
+  const dates = Object.values(sd.assignments).map(a => a.date).sort();
+  const lastDate = dates.length ? dates[dates.length-1] : '-';
+  const overrun = lastDate !== '-' && lastDate > sd.endDate;
+  document.getElementById('kpiStrip').innerHTML = `
+    <span>배정 <b>${assigned}/350</b></span>
+    <span>완료 <b>${done}</b></span>
+    <span>시작 <b>${sd.startDate}</b></span>
+    <span>예상마감 <b>${lastDate}</b></span>
+    ${overrun ? `<span class="warn-pill">⚠️ 목표마감(${sd.endDate}) 초과</span>` : ''}
+  `;
+}
+
+// Render Calendar
+function renderCalendar() {
+  const months = getAllMonths();
+  if (!currentMonth || !months.includes(currentMonth)) currentMonth = months[0];
+
+  document.getElementById('monthPills').innerHTML = months.map(m =>
+    `<button class="m-pill ${m===currentMonth?'active':''}" onclick="currentMonth='${m}';renderCalendar()">${m.slice(0,4)}년 ${parseInt(m.slice(5),10)}월</button>`
+  ).join('');
+
+  const [yr, mo] = currentMonth.split('-').map(Number);
+  const firstDay = new Date(yr, mo - 1, 1);
+  const lastDay = new Date(yr, mo, 0);
+
+  // Group Mon-Fri weeks
+  const weeks = [];
+  let cur = new Date(firstDay);
+  while (cur.getDay() !== 1) cur.setDate(cur.getDate() - 1);
+  while (cur <= lastDay) {
+    const wk = [];
+    for (let i = 0; i < 5; i++) {
+      const d = new Date(cur);
+      d.setDate(cur.getDate() + i);
+      wk.push(fmtDate(d));
+    }
+    if (wk.some(d => d.startsWith(currentMonth))) weeks.push(wk);
+    cur.setDate(cur.getDate() + 7);
+  }
+
+  const q = document.getElementById('calSearch').value.trim().toLowerCase();
+  const sd = curSeason();
+
+  let html = `<table class="cal"><thead><tr><th style="width:118px">점검조</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th></tr></thead><tbody>`;
+
+  weeks.forEach((wk, wIdx) => {
+    html += `<tr class="week-hdr"><td colspan="6">${mo}월 ${wIdx+1}주차 (${wk[0].slice(5)} ~ ${wk[4].slice(5)})</td></tr>`;
+
+    // Locked National Team row if any data in this week
+    const hasNat = sd.national.some(n => wk.includes(n.date));
+    if (hasNat || sd.national.length > 0) {
+      html += `<tr><td class="team-col nat-row">🔒 국가조<div style="font-size:10px;color:#854d0e;font-weight:500;">(외부일정 얹기)</div></td>`;
+      wk.forEach(d => {
+        const items = sd.national.filter(n => n.date === d);
+        html += `<td class="nat-row"><div class="cell-top"><span>${d.slice(8)}일</span></div>${items.map(n=>`<div class="nat-pill">🏛️ ${esc(n.name)}</div>`).join('')}</td>`;
+      });
+      html += `</tr>`;
+    }
+
+    // Vulnerable teams
+    state.teams.forEach(t => {
+      html += `<tr><td class="team-col">${esc(t.name)}<div style="font-size:10px;color:var(--muted);font-weight:500;">가중치 ${t.weight}%</div></td>`;
+      wk.forEach(d => {
+        const blocked = isDateBlockedForTeam(d, t, state.concepts);
+        const dow = getDow(d);
+        const items = getCellItems(t.id, d);
+        const daySum = items.reduce((s,x)=>s+x.eff, 0);
+
+        if (blocked && items.length === 0) {
+          const reason = state.blockedDates.includes(d) ? '공휴일/불가' : (dow===5 && state.concepts.c1Fri ? '금요일 내근' : '조 불가요일');
+          html += `<td class="blocked-cell ${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${t.id}','${d}')"><div>${d.slice(8)}일</div><div style="margin-top:4px;">${reason}</div></td>`;
+          return;
+        }
+
+        let inner = `<div class="cell-top"><span>${d.slice(5)}</span>${daySum>0?`<span class="day-sum ${daySum>1.05?'over':''}">${daySum.toFixed(2).replace(/\.00$/,'')}일</span>`:''}</div>`;
+
+        if (calViewMode === 'region' && items.length > 0) {
+          const regs = {};
+          items.forEach(it => {
+            const f = RAW_FACILITIES.find(x=>x.id===it.fid);
+            const k = `${f.sido} ${f.sigungu}`;
+            regs[k] = (regs[k]||0) + 1;
+          });
+          inner += Object.entries(regs).map(([k,c])=>`<div class="reg-badge">${esc(k)} (${c})</div>`).join('');
+        } else {
+          items.forEach(it => {
+            const f = RAW_FACILITIES.find(x=>x.id===it.fid);
+            const st = sd.statuses[f.id] || '초안';
+            const match = q && (f.name.toLowerCase().includes(q) || f.sido.includes(q) || f.sigungu.includes(q));
+            const cls = [
+              'fac-pill',
+              it.part===1 ? 'two-d1' : (it.part===2 ? 'two-d2' : ''),
+              match ? 'hl-match' : '',
+              st==='완료' ? 'done' : ''
+            ].join(' ');
+            const label = it.part===1 ? `${f.name} [1/2▶]` : (it.part===2 ? `◀ ${f.name} [2/2]` : f.name);
+            inner += `<div class="${cls}" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+getEffort(f.id)+'일)')}">
+              <i class="dot dot-${st}"></i><span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
+            </div>`;
+          });
+        }
+
+        html += `<td class="${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${t.id}','${d}')">${inner}</td>`;
+      });
+      html += `</tr>`;
+    });
+  });
+
+  html += `</tbody></table>`;
+  document.getElementById('calWrap').innerHTML = html;
+
+  // Unassigned tray
+  const unassigned = RAW_FACILITIES.filter(f => !sd.assignments[f.id]);
+  document.getElementById('unassignedTitle').textContent = `미배정 시설 (${unassigned.length}개소)`;
+  document.getElementById('unassignedTray').innerHTML = unassigned.length
+    ? unassigned.map(f => `<div class="fac-pill" style="width:auto;" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="openFacModal(${f.id})"><i class="dot dot-초안"></i>[${f.sido}] ${esc(f.name)} (${getEffort(f.id)}일)</div>`).join('')
+    : '<span style="color:var(--ok);font-weight:700;">✅ 350개소 전체 배정 완료!</span>';
+}
+
+function toggleCalMode() {
+  calViewMode = calViewMode === 'name' ? 'region' : 'name';
+  document.getElementById('viewModeBtn').textContent = calViewMode === 'name' ? '📋 시설명 보기' : '🗺️ 권역 요약';
+  renderCalendar();
+}
+
+// Drag & Drop
+function onDragStart(e, fid) { e.dataTransfer.setData('text/plain', String(fid)); }
+function onDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+
+function onDropCell(e, teamId, dateStr) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const fid = Number(e.dataTransfer.getData('text/plain'));
+  if (!fid) return;
+
+  const eff = getEffort(fid);
+  const team = state.teams.find(t => t.id === teamId);
+  if (eff >= 2.0) {
+    const d2 = addDays(dateStr, 1);
+    if (isDateBlockedForTeam(d2, team, state.concepts)) {
+      toast('❌ 2일 소요 시설은 다음 날이 주말·불가일이라 배치할 수 없습니다.');
+      return;
+    }
+    const items2 = getCellItems(teamId, d2).filter(x => x.fid !== fid);
+    if (items2.length > 0) {
+      toast('❌ 2일 소요 시설의 2일차(' + d2 + ')에 이미 다른 일정이 있습니다.');
+      return;
+    }
+  }
+
+  const st = curSeason().statuses[fid] || '초안';
+  if (st === '공문발송') {
+    const f = RAW_FACILITIES.find(x => x.id === fid);
+    pendingDrop = { fid, teamId, dateStr };
+    document.getElementById('warnMsg').innerHTML = `<b>${esc(f.name)}</b>은(는) 이미 <b style="color:#ea580c">공문발송</b> 상태입니다.<br>${dateStr} (${esc(team.name)})로 이동하면 변경 공문 발송이 필요합니다. 계속할까요?`;
+    document.getElementById('warnConfirmBtn').onclick = () => {
+      closeModal('warnModal');
+      commitMove(pendingDrop.fid, pendingDrop.teamId, pendingDrop.dateStr, true);
+    };
+    openModal('warnModal');
+    return;
+  }
+  commitMove(fid, teamId, dateStr, false);
+}
+
+function commitMove(fid, teamId, dateStr, wasOfficial) {
+  pushUndo();
+  const f = RAW_FACILITIES.find(x => x.id === fid);
+  const prev = curSeason().assignments[fid];
+  curSeason().assignments[fid] = { teamId, date: dateStr };
+  addLog(wasOfficial ? '공문일정변경' : '일정이동', `${f.name}: ${prev?prev.date:'미배정'} → ${dateStr} (${teamId}조)`);
+  saveState();
+  renderAll();
+  toast(`✅ ${f.name} → ${dateStr} (${teamId}조) 이동 완료`);
+}
+
+// Facility Modal + Nearby Replacement
+function haversine(lat1,lng1,lat2,lng2){
+  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function openFacModal(fid) {
+  const f = RAW_FACILITIES.find(x => x.id === fid);
+  if (!f) return;
+  const sd = curSeason();
+  const a = sd.assignments[fid];
+  const st = sd.statuses[fid] || '초안';
+  const eff = getEffort(fid);
+  const note = state.masterNotes[fid] || '';
+
+  // Complex facilities within 150m
+  const complex = RAW_FACILITIES.filter(x => x.id !== fid && haversine(f.lat,f.lng,x.lat,x.lng) <= 0.15);
+
+  // Nearby replacements (other facilities sorted by distance)
+  const nearby = RAW_FACILITIES
+    .filter(x => x.id !== fid)
+    .map(x => ({ ...x, dist: haversine(f.lat,f.lng,x.lat,x.lng), assigned: !!sd.assignments[x.id] }))
+    .sort((x,y) => (x.assigned - y.assigned) || (x.dist - y.dist))
+    .slice(0, 5);
+
+  const navUrl = `https://map.naver.com/v5/search/${encodeURIComponent(f.sido + ' ' + f.sigungu + ' ' + f.name)}`;
+
+  document.getElementById('fmTitle').textContent = `${f.name} (${f.sido} ${f.sigungu})`;
+  document.getElementById('fmBody').innerHTML = `
+    <div style="background:#f8fafc;padding:10px;border-radius:8px;margin-bottom:12px;font-size:12px;">
+      <div><b>주소:</b> ${esc(f.addr)} <a href="${navUrl}" target="_blank" style="color:var(--primary);font-weight:700;margin-left:6px;">🗺️ 네이버 지도 열기 ↗</a></div>
+      <div style="margin-top:4px;"><b>구분/종목:</b> ${esc(f.cat)} · ${esc(f.sport)} | <b>연면적:</b> ${f.area.toLocaleString()}㎡ | <b>준공:</b> ${f.year}년 ${f.league?`| <b>리그:</b> ${esc(f.league)} (${esc(f.team)})`:''}</div>
+      <div style="margin-top:4px;"><b>소유/관리:</b> ${esc(f.owner)} / ${esc(f.mgr)} ${f.contact?`| <b>연락처:</b> ${esc(f.contact)}`:''}</div>
+      ${complex.length ? `<div style="margin-top:6px;color:#7c3aed;font-weight:700;">🏢 반경 150m 복합시설 감지: ${complex.map(c=>esc(c.name)).join(', ')}</div>`:''}
+    </div>
+
+    <div class="form-row">
+      <label>배정 조 / 날짜</label>
+      <select id="fmTeam">
+        <option value="">미배정</option>
+        ${state.teams.map(t=>`<option value="${t.id}" ${a?.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
+      </select>
+      <input id="fmDate" type="date" value="${a?.date || sd.startDate}" />
+    </div>
+    <div class="form-row">
+      <label>공문·진행 상태</label>
+      <select id="fmStatus">
+        ${['초안','협의중','공문발송','완료'].map(x=>`<option ${st===x?'selected':''}>${x}</option>`).join('')}
+      </select>
+      <label style="min-width:85px;margin-left:8px;">실측 공수</label>
+      <select id="fmEffort">
+        ${[0.33,0.5,1.0,1.5,2.0].map(v=>`<option value="${v}" ${eff===v?'selected':''}>${v}일 ${v===0.5&&f.area>=state.rules.thXL?'(일부용역)':''}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-row" style="align-items:flex-start;">
+      <label>현장 인수인계 메모<br><span style="font-size:10px;color:var(--muted);font-weight:500;">(4회차 자동승계)</span></label>
+      <textarea id="fmNote" rows="2" style="flex:1" placeholder="예: 매주 월 휴관, 주차 협소, 기계실 담당자 사전연락 필요">${esc(note)}</textarea>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px;">
+      <button class="primary" onclick="saveFacModal(${fid})">💾 저장 (실측공수·메모 승계)</button>
+    </div>
+
+    <div style="border-top:1px solid var(--border);padding-top:10px;">
+      <b style="font-size:12px;">🔄 펑크 시 인근 대체시설 추천 Top 5</b>
+      <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;">
+        ${nearby.map(n=>`
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;background:#f8fafc;border-radius:6px;font-size:11px;">
+            <span><b>${esc(n.name)}</b> (${n.dist.toFixed(1)}km · ${getEffort(n.id)}일 · ${n.assigned?'배정됨':'미배정'})</span>
+            ${a ? `<button onclick="swapFacility(${fid},${n.id})" style="padding:3px 7px;font-size:11px;">이 시설로 대체</button>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  openModal('facModal');
+}
+
+function saveFacModal(fid) {
+  pushUndo();
+  const sd = curSeason();
+  const f = RAW_FACILITIES.find(x => x.id === fid);
+  const tId = document.getElementById('fmTeam').value;
+  const dt = document.getElementById('fmDate').value;
+  const st = document.getElementById('fmStatus').value;
+  const eff = parseFloat(document.getElementById('fmEffort').value);
+  const note = document.getElementById('fmNote').value.trim();
+
+  if (tId && dt) sd.assignments[fid] = { teamId: tId, date: dt };
+  else delete sd.assignments[fid];
+
+  sd.statuses[fid] = st;
+  if (getEffort(fid) !== eff) {
+    state.masterEffort[fid] = { days: eff, manual: true };
+    addLog('실측공수보정', `${f.name}: ${eff}일로 보정 (4회차 승계)`);
+  } else {
+    addLog('시설정보수정', `${f.name}: ${st} / ${tId?tId+'조 '+dt:'미배정'}`);
+  }
+  state.masterNotes[fid] = note;
+  saveState();
+  closeModal('facModal');
+  renderAll();
+  toast('✅ 저장되었습니다.');
+}
+
+function swapFacility(oldId, newId) {
+  pushUndo();
+  const sd = curSeason();
+  const slot = sd.assignments[oldId];
+  if (!slot) return;
+  const oldF = RAW_FACILITIES.find(x=>x.id===oldId);
+  const newF = RAW_FACILITIES.find(x=>x.id===newId);
+  const newPrev = sd.assignments[newId];
+  sd.assignments[newId] = { ...slot };
+  if (newPrev) sd.assignments[oldId] = newPrev;
+  else delete sd.assignments[oldId];
+  addLog('인근대체', `${oldF.name} ↔ ${newF.name} (${slot.date} ${slot.teamId}조)`);
+  saveState();
+  closeModal('facModal');
+  renderAll();
+  toast(`🔄 ${newF.name}(으)로 대체 완료!`);
+}
+
+// MAP ENGINE (Naver Maps primary with 1n23l24zz8 + Leaflet automatic fallback)
+window.navermap_authFailure = function() {
+  initLeafletFallback('네이버 지도 인증 대기 중 — NCP 콘솔 Web 서비스 URL에 현재 주소를 등록하면 네이버 지도로 자동 전환됩니다.');
+};
+
+function initMap() {
+  const banner = document.getElementById('mapBanner');
+  if (mapEngine !== 'none') return;
+
+  if (typeof naver !== 'undefined' && naver.maps) {
+    try {
+      naverMap = new naver.maps.Map('mapBox', {
+        center: new naver.maps.LatLng(36.35, 127.85),
+        zoom: 7,
+        zoomControl: true
+      });
+      naverInfoWin = new naver.maps.InfoWindow({ borderWidth: 0, backgroundColor: 'transparent' });
+      mapEngine = 'naver';
+      banner.className = 'map-banner ok';
+      banner.innerHTML = `<span>✅ <b>네이버 지도 API 연결됨</b> (Client ID: 1n23l24zz8) · 전국 350개소 실좌표 표시</span>`;
+      renderMapMarkers();
+      return;
+    } catch(e) {
+      initLeafletFallback('네이버 지도 초기화 오류로 무료 지도(OSM)로 표시 중입니다.');
+    }
+  } else {
+    initLeafletFallback('네이버 지도 스크립트를 불러오지 못해 무료 지도(OSM)로 표시 중입니다.');
+  }
+}
+
+function initLeafletFallback(msg) {
+  if (mapEngine === 'leaflet') return;
+  mapEngine = 'leaflet';
+  const box = document.getElementById('mapBox');
+  box.innerHTML = '';
+  leafletMap = L.map('mapBox').setView([36.35, 127.85], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(leafletMap);
+  const banner = document.getElementById('mapBanner');
+  banner.className = 'map-banner';
+  const origin = location.origin === 'null' ? 'https://배포주소.vercel.app' : location.origin;
+  banner.innerHTML = `<span>⚠️ ${msg} <b style="margin-left:4px;">(${origin})</b></span><button onclick="navigator.clipboard?.writeText('${origin}');toast('현재 주소가 복사되었습니다!')">📋 현재 주소 복사</button>`;
+  renderMapMarkers();
+}
+
+function renderMapUI() {
+  const sidos = ['전체', ...new Set(RAW_FACILITIES.map(f=>f.sido))];
+  document.getElementById('sidoChips').innerHTML = sidos.map(s =>
+    `<button class="chip ${s===selectedSido?'active':''}" onclick="selectedSido='${s}';renderMapUI();renderMapMarkers()">${s}</button>`
+  ).join('');
+  const sel = document.getElementById('mapFilterTeam');
+  const cur = sel.value;
+  sel.innerHTML = `<option value="ALL">전체 조</option>` + state.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('') + `<option value="NONE">미배정</option>`;
+  sel.value = cur || 'ALL';
+}
+
+function renderMapMarkers() {
+  if (mapEngine === 'none') return;
+  // Clear markers
+  mapMarkers.forEach(m => mapEngine === 'naver' ? m.setMap(null) : leafletMap.removeLayer(m));
+  mapMarkers = [];
+
+  const sd = curSeason();
+  const teamF = document.getElementById('mapFilterTeam').value;
+  const stF = document.getElementById('mapFilterStatus').value;
+  const q = document.getElementById('mapSearch').value.trim().toLowerCase();
+
+  const filtered = RAW_FACILITIES.filter(f => {
+    if (selectedSido !== '전체' && f.sido !== selectedSido) return false;
+    const a = sd.assignments[f.id];
+    if (teamF === 'NONE' && a) return false;
+    if (teamF !== 'ALL' && teamF !== 'NONE' && a?.teamId !== teamF) return false;
+    const st = sd.statuses[f.id] || '초안';
+    if (stF !== 'ALL' && st !== stF) return false;
+    if (q && !f.name.toLowerCase().includes(q) && !f.sigungu.includes(q)) return false;
+    return true;
+  });
+
+  const colorMap = { '초안':'#64748b', '협의중':'#2563eb', '공문발송':'#f97316', '완료':'#10b981' };
+
+  filtered.forEach(f => {
+    const a = sd.assignments[f.id];
+    const st = sd.statuses[f.id] || '초안';
+    const col = colorMap[st] || '#2563eb';
+    const eff = getEffort(f.id);
+
+    if (mapEngine === 'naver') {
+      const mk = new naver.maps.Marker({
+        position: new naver.maps.LatLng(f.lat, f.lng),
+        map: naverMap,
+        icon: {
+          content: `<div style="width:14px;height:14px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);"></div>`,
+          anchor: new naver.maps.Point(7, 7)
+        }
+      });
+      naver.maps.Event.addListener(mk, 'click', () => {
+        naverInfoWin.setContent(`<div style="background:#fff;padding:10px 12px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.2);min-width:210px;font-size:12px;">
+          <b>${esc(f.name)}</b><div style="color:#64748b;margin:3px 0;">${esc(f.sido+' '+f.sigungu)} · ${eff}일 · ${st}</div>
+          <div style="margin-bottom:6px;">${a ? `📅 ${a.date} (${a.teamId}조)` : '미배정'}</div>
+          <button class="primary" onclick="openFacModal(${f.id})" style="padding:4px 8px;font-size:11px;">상세·수정</button>
+        </div>`);
+        naverInfoWin.open(naverMap, mk);
+      });
+      mapMarkers.push(mk);
+    } else if (mapEngine === 'leaflet') {
+      const mk = L.circleMarker([f.lat, f.lng], { radius:6, fillColor:col, color:'#fff', weight:2, fillOpacity:.9 }).addTo(leafletMap);
+      mk.bindPopup(`<b>${esc(f.name)}</b><br>${esc(f.sido+' '+f.sigungu)} · ${eff}일 (${st})<br>${a?a.date+' '+a.teamId+'조':'미배정'}<br><button onclick="openFacModal(${f.id})" style="margin-top:5px;">상세·수정</button>`);
+      mapMarkers.push(mk);
+    }
+  });
+
+  // Fit bounds if filtered by Sido
+  if (selectedSido !== '전체' && filtered.length > 0) {
+    if (mapEngine === 'naver') {
+      const b = new naver.maps.LatLngBounds();
+      filtered.forEach(f => b.extend(new naver.maps.LatLng(f.lat, f.lng)));
+      naverMap.fitBounds(b);
+    } else if (mapEngine === 'leaflet') {
+      leafletMap.fitBounds(filtered.map(f => [f.lat, f.lng]), { padding:[30,30] });
+    }
+  }
+
+  document.getElementById('mapSideList').innerHTML = `<div style="font-weight:800;margin-bottom:6px;">표시 시설 (${filtered.length}개소)</div>` +
+    filtered.slice(0, 120).map(f => {
+      const a = sd.assignments[f.id];
+      const st = sd.statuses[f.id] || '초안';
+      return `<div class="side-item" onclick="focusMapFac(${f.id})">
+        <div style="font-weight:700;"><i class="dot dot-${st}"></i> ${esc(f.name)}</div>
+        <div style="font-size:11px;color:var(--muted);">${esc(f.sido+' '+f.sigungu)} · ${getEffort(f.id)}일 · ${a?a.date+' ('+a.teamId+'조)':'미배정'}</div>
+      </div>`;
+    }).join('');
+}
+
+function focusMapFac(fid) {
+  const f = RAW_FACILITIES.find(x=>x.id===fid);
+  if (!f) return;
+  if (mapEngine === 'naver') { naverMap.setCenter(new naver.maps.LatLng(f.lat, f.lng)); naverMap.setZoom(14); }
+  else if (mapEngine === 'leaflet') { leafletMap.setView([f.lat, f.lng], 14); }
+  openFacModal(fid);
+}
+
+// ANALYTICS
+function renderAnalytics() {
+  const sd = curSeason();
+  const totalEff = RAW_FACILITIES.reduce((s,f)=>s+getEffort(f.id), 0);
+  const stCount = { '초안':0, '협의중':0, '공문발송':0, '완료':0 };
+  RAW_FACILITIES.forEach(f => { stCount[sd.statuses[f.id] || '초안']++; });
+
+  document.getElementById('anaCards').innerHTML = `
+    <div class="stat-box"><div class="lbl">전체 취약시설 / 총 공수</div><div class="val">350개소 <span style="font-size:14px;color:var(--primary)">${totalEff.toFixed(1)}일</span></div></div>
+    <div class="stat-box"><div class="lbl">공문발송 완료</div><div class="val" style="color:#ea580c">${stCount['공문발송']}개소</div></div>
+    <div class="stat-box"><div class="lbl">점검 완료</div><div class="val" style="color:var(--ok)">${stCount['완료']}개소 (${Math.round(stCount['완료']/350*100)}%)</div></div>
+    <div class="stat-box"><div class="lbl">유효 취약조 수</div><div class="val">${state.teams.length}개조 <span style="font-size:13px;color:var(--muted)">(${(state.teams.reduce((s,t)=>s+t.weight,0)/100).toFixed(1)}유효)</span></div></div>
+  `;
+
+  // Team fairness
+  const totalWeight = state.teams.reduce((s,t)=>s+t.weight, 0) || 100;
+  let tHtml = `<thead><tr><th>조</th><th>가중치</th><th>배정 개소</th><th>총 공수</th><th>출장 일수</th><th>지방 숙박</th><th>달성률</th></tr></thead><tbody>`;
+  const monthLoad = {};
+
+  state.teams.forEach(t => {
+    let cnt = 0, effSum = 0;
+    const workDates = new Set();
+    const provDates = new Set();
+
+    Object.entries(sd.assignments).forEach(([fidStr, a]) => {
+      if (a.teamId !== t.id) return;
+      const f = RAW_FACILITIES.find(x=>x.id===Number(fidStr));
+      const e = getEffort(f.id);
+      cnt++; effSum += e;
+      workDates.add(a.date);
+      const m1 = a.date.slice(0,7);
+      monthLoad[m1] = monthLoad[m1] || { days:0, nights:0 };
+      if (!METRO_SIDO.has(f.sido)) provDates.add(a.date);
+      if (e >= 2.0) {
+        const d2 = addDays(a.date,1);
+        workDates.add(d2);
+        if (!METRO_SIDO.has(f.sido)) provDates.add(d2);
+      }
+    });
+
+    workDates.forEach(d => { const m=d.slice(0,7); monthLoad[m]=monthLoad[m]||{days:0,nights:0}; monthLoad[m].days++; });
+    const sortedProv = [...provDates].sort();
+    let nights = 0;
+    for (let i=0;i<sortedProv.length-1;i++) {
+      if (addDays(sortedProv[i],1) === sortedProv[i+1]) {
+        nights++;
+        const m = sortedProv[i].slice(0,7);
+        monthLoad[m] = monthLoad[m] || {days:0,nights:0};
+        monthLoad[m].nights++;
+      }
+    }
+
+    const expected = totalEff * (t.weight / totalWeight);
+    const ratio = expected ? Math.round(effSum / expected * 100) : 0;
+    tHtml += `<tr><td><b>${esc(t.name)}</b></td><td>${t.weight}%</td><td>${cnt}</td><td>${effSum.toFixed(1)}일</td><td><b>${workDates.size}일</b></td><td style="color:#7c3aed;font-weight:700;">${nights}박</td><td>${ratio}%</td></tr>`;
+  });
+  tHtml += `</tbody>`;
+  document.getElementById('teamFairTable').innerHTML = tHtml;
+
+  // Monthly load chart
+  const mKeys = Object.keys(monthLoad).sort();
+  const maxD = Math.max(1, ...mKeys.map(k => monthLoad[k].days));
+  document.getElementById('monthlyLoadChart').innerHTML = mKeys.map(k => `
+    <div style="margin-bottom:9px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+        <b>${k}</b><span>출장 ${monthLoad[k].days}일 · 지방숙박 ${monthLoad[k].nights}박</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${Math.round(monthLoad[k].days/maxD*100)}%"></div></div>
+    </div>
+  `).join('') || '<span style="color:var(--muted)">배정 데이터 없음</span>';
+
+  // Sido progress
+  const sidoMap = {};
+  RAW_FACILITIES.forEach(f => {
+    sidoMap[f.sido] = sidoMap[f.sido] || { total:0, done:0 };
+    sidoMap[f.sido].total++;
+    if (sd.statuses[f.id] === '완료') sidoMap[f.sido].done++;
+  });
+  document.getElementById('sidoProgressGrid').innerHTML = Object.entries(sidoMap).map(([s,v]) => `
+    <div style="border:1px solid var(--border);border-radius:8px;padding:8px;">
+      <div style="display:flex;justify-content:space-between;font-weight:700;font-size:12px;"><span>${s}</span><span>${v.done}/${v.total}</span></div>
+      <div class="bar-bg" style="margin-top:5px;"><div class="bar-fill" style="background:var(--ok);width:${Math.round(v.done/v.total*100)}%"></div></div>
+    </div>
+  `).join('');
+}
+
+// LOGS
+function renderLogs() {
+  const logs = curSeason().logs;
+  document.getElementById('logTable').innerHTML = `<thead><tr><th style="width:100px">시각</th><th style="width:80px">수정자</th><th style="width:90px">구분</th><th style="text-align:left">내용</th></tr></thead><tbody>` +
+    (logs.length ? logs.map(l=>`<tr><td>${l.ts}</td><td><b>${esc(l.who)}</b></td><td>${esc(l.action)}</td><td style="text-align:left">${esc(l.detail)}</td></tr>`).join('')
+    : `<tr><td colspan="4" style="color:var(--muted);padding:20px;">기록된 변동이력이 없습니다.</td></tr>`) + `</tbody>`;
+}
+function clearLogs() { curSeason().logs = []; saveState(); renderLogs(); }
+
+// MOBILE FIELD VIEW
+function toggleMobileView() {
+  mobileMode = !mobileMode;
+  document.getElementById('mainNav').style.display = mobileMode ? 'none' : 'flex';
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  if (mobileMode) {
+    document.getElementById('panel-mob').classList.add('active');
+    const sel = document.getElementById('mobTeam');
+    sel.innerHTML = state.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
+    if (!document.getElementById('mobDate').value) document.getElementById('mobDate').value = curSeason().startDate;
+    renderMobileView();
+  } else {
+    document.getElementById('panel-cal').classList.add('active');
+    document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===0));
+  }
+}
+
+function renderMobileView() {
+  const tId = document.getElementById('mobTeam').value;
+  const dt = document.getElementById('mobDate').value;
+  const items = getCellItems(tId, dt);
+  const sd = curSeason();
+  if (!items.length) {
+    document.getElementById('mobList').innerHTML = `<div class="mob-card" style="text-align:center;color:var(--muted);">해당 날짜(${dt})에 배정된 현장점검이 없습니다.</div>`;
+    return;
+  }
+  document.getElementById('mobList').innerHTML = items.map(it => {
+    const f = RAW_FACILITIES.find(x=>x.id===it.fid);
+    const st = sd.statuses[f.id] || '초안';
+    const navUrl = `https://map.naver.com/v5/search/${encodeURIComponent(f.sido + ' ' + f.sigungu + ' ' + f.name)}`;
+    return `<div class="mob-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b style="font-size:14px;">${esc(f.name)}</b>
+        <span style="font-size:11px;font-weight:700;color:var(--primary);">${st}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin:4px 0;">${esc(f.addr)} · ${getEffort(f.id)}일</div>
+      <div style="display:flex;gap:6px;margin:8px 0;">
+        <a href="${navUrl}" target="_blank" style="flex:1;text-align:center;background:#03c75a;color:#fff;padding:8px;border-radius:7px;font-weight:700;text-decoration:none;font-size:12px;">🧭 네이버 지도 길찾기</a>
+        <button class="ok" style="flex:1;" onclick="quickDone(${f.id})">${st==='완료'?'✅ 완료됨':'✔ 점검 완료'}</button>
+      </div>
+      <input type="text" value="${esc(state.masterNotes[f.id]||'')}" placeholder="현장 인수인계 메모 1줄 입력 후 Enter..." style="width:100%" onchange="saveQuickNote(${f.id},this.value)" />
+    </div>`;
+  }).join('');
+}
+
+function quickDone(fid) {
+  pushUndo();
+  curSeason().statuses[fid] = '완료';
+  addLog('현장완료', RAW_FACILITIES.find(x=>x.id===fid).name + ' 점검 완료');
+  saveState(); renderMobileView(); renderKPI(); toast('✅ 점검 완료 처리되었습니다.');
+}
+function saveQuickNote(fid, val) {
+  state.masterNotes[fid] = val.trim();
+  saveState(); toast('📝 인수인계 메모가 저장되었습니다.');
+}
+
+// SETTINGS MODAL
+function openSettings(tabIdx) {
+  document.getElementById('thXL').value = state.rules.thXL;
+  document.getElementById('thL').value = state.rules.thL;
+  document.getElementById('thM').value = state.rules.thM;
+  document.getElementById('optProMin1').checked = state.rules.proMin1;
+  document.getElementById('optSimple033').checked = state.rules.simple033;
+  document.getElementById('optStadium2').checked = state.rules.stadium2;
+  document.getElementById('optOutsourceXL').checked = state.rules.outsourceXL;
+  previewEffort();
+
+  document.getElementById('cfgStartDate').value = curSeason().startDate;
+  document.getElementById('cfgEndDate').value = curSeason().endDate;
+  document.getElementById('c1Fri').checked = state.concepts.c1Fri;
+  document.getElementById('c2Season').checked = state.concepts.c2Season;
+  document.getElementById('c3Cluster').checked = state.concepts.c3Cluster;
+
+  renderTeamConfig();
+  document.getElementById('cfgBlockedDates').value = state.blockedDates.join(',');
+  document.getElementById('natInput').value = curSeason().national.map(n=>`${n.date}, ${n.name}`).join('\n');
+
+  switchSetTab(tabIdx, document.querySelectorAll('.mtab')[tabIdx]);
+  openModal('settingsModal');
+}
+
+function switchSetTab(idx, btn) {
+  document.querySelectorAll('.mtab').forEach(b=>b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  [0,1,2].forEach(i => document.getElementById('setTab'+i).style.display = i===idx ? 'block' : 'none');
+}
+
+function readRuleInputs() {
+  return {
+    thXL: Number(document.getElementById('thXL').value) || 30000,
+    thL: Number(document.getElementById('thL').value) || 10000,
+    thM: Number(document.getElementById('thM').value) || 1500,
+    proMin1: document.getElementById('optProMin1').checked,
+    simple033: document.getElementById('optSimple033').checked,
+    stadium2: document.getElementById('optStadium2').checked,
+    outsourceXL: document.getElementById('optOutsourceXL').checked
+  };
+}
+
+function previewEffort() {
+  const r = readRuleInputs();
+  const dist = { '2.0':0, '1.0':0, '0.5':0, '0.33':0 };
+  let sum = 0;
+  RAW_FACILITIES.forEach(f => {
+    const d = calcBaseEffort(f, r);
+    sum += d;
+    dist[String(d)] = (dist[String(d)]||0) + 1;
+  });
+  document.getElementById('effortPreview').innerHTML = `
+    <b>실시간 350개소 공수 미리보기:</b> 총 <b style="color:var(--primary);font-size:15px;">${sum.toFixed(1)}일</b><br>
+    <span style="font-size:12px;">초대형(2.0일): <b>${dist['2.0']||0}</b> · 대형(1.0일): <b>${dist['1.0']||0}</b> · 중형(0.5일): <b>${dist['0.5']||0}</b> · 소형(0.33일): <b>${dist['0.33']||0}</b></span>
+  `;
+}
+
+function applyEffortRules(reschedule) {
+  pushUndo();
+  state.rules = readRuleInputs();
+  recalcAllEffort(document.getElementById('optKeepManual').checked);
+  addLog('공수기준변경', `초대형≥${state.rules.thXL}㎡, 대형≥${state.rules.thL}㎡, 일부용역:${state.rules.outsourceXL?'ON':'OFF'}`);
+  if (reschedule) autoSchedule(state.season, state.concepts);
+  saveState(); closeModal('settingsModal'); renderAll();
+  toast(reschedule ? '✨ 새 공수 기준으로 350개소 자동재배치 완료!' : '✅ 350개소 공수 기준이 적용되었습니다.');
+}
+
+function compareConcept2() {
+  const sd = document.getElementById('cfgStartDate').value || curSeason().startDate;
+  const base = { c1Fri: document.getElementById('c1Fri').checked, c3Cluster: document.getElementById('c3Cluster').checked };
+  const resA = simulateSchedule(state.season, { ...base, c2Season: false }, sd);
+  const resB = simulateSchedule(state.season, { ...base, c2Season: true }, sd);
+
+  document.getElementById('abResult').innerHTML = `
+    <div class="ab-grid">
+      <div class="ab-card">
+        <b>A안: 컨셉 2 미적용 (권역 우선)</b>
+        <ul style="margin:8px 0 10px 16px;font-size:12px;">
+          <li>예상 마감일: <b>${resA.lastDate}</b></li>
+          <li>지방 숙박 합계: <b>${resA.overnights}박</b></li>
+          <li>프로시즌 충돌: <b style="color:#dc2626">${resA.proConflicts}건</b></li>
+          <li>2월 혹한기 실외: <b style="color:#dc2626">${resA.coldOutdoor}건</b></li>
+        </ul>
+        <button class="primary" onclick="applyAB(false)">A안 일정표에 적용</button>
+      </div>
+      <div class="ab-card" style="border-color:#c4b5fd;background:#faf5ff;">
+        <b>B안: 컨셉 2 적용 (시즌·혹한기 회피)</b>
+        <ul style="margin:8px 0 10px 16px;font-size:12px;">
+          <li>예상 마감일: <b>${resB.lastDate}</b></li>
+          <li>지방 숙박 합계: <b>${resB.overnights}박</b></li>
+          <li>프로시즌 충돌: <b style="color:#059669">${resB.proConflicts}건</b></li>
+          <li>2월 혹한기 실외: <b style="color:#059669">${resB.coldOutdoor}건</b></li>
+        </ul>
+        <button class="accent" onclick="applyAB(true)">B안 일정표에 적용</button>
+      </div>
+    </div>
+  `;
+}
+
+function applyAB(useC2) {
+  document.getElementById('c2Season').checked = useC2;
+  runAutoScheduleFromUI();
+}
+
+function runAutoScheduleFromUI() {
+  pushUndo();
+  curSeason().startDate = document.getElementById('cfgStartDate').value;
+  curSeason().endDate = document.getElementById('cfgEndDate').value;
+  state.concepts = {
+    c1Fri: document.getElementById('c1Fri').checked,
+    c2Season: document.getElementById('c2Season').checked,
+    c3Cluster: document.getElementById('c3Cluster').checked
+  };
+  autoSchedule(state.season, state.concepts);
+  saveState(); closeModal('settingsModal'); renderAll();
+  toast('✨ 350개소 스마트 자동배치가 완료되었습니다.');
+}
+
+function renderTeamConfig() {
+  const days = ['','월','화','수','목','금'];
+  document.getElementById('teamConfigList').innerHTML = state.teams.map((t, idx) => `
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px;background:#f8fafc;border-radius:7px;margin-bottom:6px;">
+      <input type="text" value="${esc(t.name)}" style="width:100px" onchange="state.teams[${idx}].name=this.value" />
+      <span>가중치</span><input type="number" value="${t.weight}" style="width:60px" onchange="state.teams[${idx}].weight=Number(this.value)||100" />%
+      <span style="margin-left:6px;">불가요일:</span>
+      ${[1,2,3,4,5].map(d=>`<label style="min-width:auto;font-weight:500;"><input type="checkbox" ${t.offDays.includes(d)?'checked':''} onchange="toggleTeamOff(${idx},${d},this.checked)" />${days[d]}</label>`).join('')}
+      ${state.teams.length > 1 ? `<button class="danger" style="margin-left:auto;padding:3px 7px;" onclick="deleteTeam(${idx})">삭제</button>` : ''}
+    </div>
+  `).join('');
+}
+
+function toggleTeamOff(idx, d, checked) {
+  const arr = state.teams[idx].offDays;
+  if (checked && !arr.includes(d)) arr.push(d);
+  if (!checked) state.teams[idx].offDays = arr.filter(x=>x!==d);
+}
+
+function addTeam() {
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const nextChar = letters[state.teams.length] || String(state.teams.length+1);
+  state.teams.push({ id: nextChar, name: `취약 ${nextChar}조`, weight: 100, offDays: [] });
+  renderTeamConfig();
+}
+
+function deleteTeam(idx) {
+  const t = state.teams[idx];
+  if (!confirm(`${t.name}을(를) 삭제하시겠습니까? 해당 조에 배정된 시설은 미배정으로 전환됩니다.`)) return;
+  pushUndo();
+  Object.keys(curSeason().assignments).forEach(fid => {
+    if (curSeason().assignments[fid].teamId === t.id) delete curSeason().assignments[fid];
+  });
+  state.teams.splice(idx, 1);
+  renderTeamConfig();
+}
+
+function loadNationalSample() {
+  const y = '20' + state.season.slice(0,2);
+  document.getElementById('natInput').value = `${y}-02-04, 올림픽공원 체조경기장(KSPO DOME)\n${y}-02-11, 미사경정공원\n${y}-02-18, 광명스피돔\n${y}-03-04, 올림픽수영장\n${y}-03-11, 핸드볼경기장`;
+}
+
+function saveTeamAndNatConfig() {
+  pushUndo();
+  state.blockedDates = document.getElementById('cfgBlockedDates').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const lines = document.getElementById('natInput').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  curSeason().national = lines.map(l => {
+    const [d, ...rest] = l.split(',');
+    return { date: (d||'').trim(), name: rest.join(',').trim() };
+  }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.name);
+  addLog('조편성/국가조', `취약 ${state.teams.length}개조, 국가조 ${curSeason().national.length}건 저장`);
+  saveState(); closeModal('settingsModal'); renderAll();
+  toast('💾 조 편성 및 국가조 일정이 저장되었습니다.');
+}
+
+// EXCEL (.xlsx) EXPORT
+function exportExcel() {
+  if (typeof XLSX === 'undefined') { toast('❌ 엑셀 라이브러리를 불러오지 못했습니다.'); return; }
+  const wb = XLSX.utils.book_new();
+  const sd = curSeason();
+
+  // 1. Monthly Schedule Sheet
+  const rows = [['날짜','요일','점검조','시설명','시도','시군구','공수(일)','상태','인수인계 메모']];
+  const allEntries = [];
+  sd.national.forEach(n => allEntries.push({ date:n.date, team:'국가조(잠금)', name:n.name, sido:'국가', sigungu:'-', eff:'-', st:'확정', note:'' }));
+  Object.entries(sd.assignments).forEach(([fidStr, a]) => {
+    const f = RAW_FACILITIES.find(x=>x.id===Number(fidStr));
+    const t = state.teams.find(x=>x.id===a.teamId);
+    allEntries.push({ date:a.date, team:t?t.name:a.teamId, name:f.name, sido:f.sido, sigungu:f.sigungu, eff:getEffort(f.id), st:sd.statuses[f.id]||'초안', note:state.masterNotes[f.id]||'' });
+  });
+  allEntries.sort((a,b)=>a.date.localeCompare(b.date)||a.team.localeCompare(b.team));
+  const dows = ['일','월','화','수','목','금','토'];
+  allEntries.forEach(e => rows.push([e.date, dows[getDow(e.date)], e.team, e.name, e.sido, e.sigungu, e.eff, e.st, e.note]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), `${state.season}_점검일정`);
+
+  // 2. All 350 Facilities Sheet
+  const fRows = [['연번','구분','종목','시도','시군구','시설명','주소','연면적(㎡)','실측공수(일)','배정조','배정일','상태','인수인계메모']];
+  RAW_FACILITIES.forEach(f => {
+    const a = sd.assignments[f.id];
+    fRows.push([f.id, f.cat, f.sport, f.sido, f.sigungu, f.name, f.addr, f.area, getEffort(f.id), a?a.teamId:'미배정', a?a.date:'', sd.statuses[f.id]||'초안', state.masterNotes[f.id]||'']);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fRows), '취약350개소_현황');
+
+  XLSX.writeFile(wb, `KSPO_취약체육시설_${state.season}_점검일정.xlsx`);
+  toast('📥 엑셀(.xlsx) 파일이 다운로드되었습니다.');
+}
+
+// JSON Backup / Restore
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `KSPO_안전점검백업_${state.season}.json`;
+  a.click();
+  toast('💾 백업 JSON 파일이 저장되었습니다.');
+}
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      state = JSON.parse(r.result);
+      saveState(); renderAll(); toast('📂 백업 데이터를 복원했습니다.');
+    } catch(err){ toast('❌ 올바른 JSON 백업 파일이 아닙니다.'); }
+  };
+  r.readAsText(file);
+}
+
+// Helpers
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  if (name === 'map') {
+    setTimeout(() => { initMap(); if (mapEngine==='leaflet') leafletMap.invalidateSize(); }, 100);
+  }
+  if (name === 'ana') renderAnalytics();
+  if (name === 'log') renderLogs();
+}
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function esc(s){ return String(s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(window._t); window._t = setTimeout(()=>el.classList.remove('show'), 2600);
+}
+
+function renderAll() {
+  document.getElementById('seasonSel').value = state.season;
+  renderKPI();
+  renderCalendar();
+  renderMapUI();
+  if (mapEngine !== 'none') renderMapMarkers();
+  renderAnalytics();
+  renderLogs();
+}
+
+// Events
+document.getElementById('seasonSel').addEventListener('change', e => {
+  state.season = e.target.value;
+  if (Object.keys(curSeason().assignments).length === 0) autoSchedule(state.season, state.concepts);
+  currentMonth = curSeason().startDate.slice(0,7);
+  saveState(); renderAll();
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
+    e.preventDefault(); undo();
+  }
+});
+
+loadState();
+renderAll();
+</script>
+</body>
+</html>
