@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v9.7 세트시인성·D조서포트)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.1 일정고정·용역시인성)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -202,6 +202,25 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 .fac-pill.set-hl, .set-group-box.set-hl{outline:2px solid #2563eb !important;box-shadow:0 0 0 3px rgba(37,99,235,.22) !important;background:#eff6ff !important;transform:translateY(-1px);}
 .sup-badge{display:inline-block;background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:99px;margin-top:2px;}
 
+
+.set-click{cursor:pointer !important;text-decoration:underline dotted;text-underline-offset:2px;}
+.set-click:hover{filter:brightness(0.88);}
+
+
+.fac-pill.pinned{border-color:#0f766e !important;box-shadow:inset 0 0 0 1px #0f766e;}
+.tag-pin{background:#ccfbf1;color:#115e59;border:1px solid #5eead4;font-weight:800;}
+.wk-lock-btn{float:right;padding:1px 7px;font-size:10px;border-radius:5px;background:#fff;color:#334155;border:1px solid #94a3b8;font-weight:700;}
+.wk-lock-btn.locked{background:#0f766e;color:#fff;border-color:#0f766e;}
+.out-card{display:flex;flex-direction:column;gap:2px;padding:4px 6px;margin-bottom:4px;border-radius:6px;border:1px solid #c4b5fd;background:#f5f3ff;cursor:grab;transition:.12s;}
+.out-card.staff-join{background:#ede9fe;border-color:#7c3aed;border-left:4px solid #6d28d9;}
+.out-card.out-only{background:#f8fafc;border-color:#cbd5e1;border-style:dashed;opacity:.78;}
+.out-card.pinned{border-color:#0f766e !important;box-shadow:inset 0 0 0 1px #0f766e;}
+.out-card.hl-match{background:#fef08a !important;border-color:#ca8a04 !important;}
+.out-card.done{opacity:.65;text-decoration:line-through;}
+.out-c-top{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;line-height:1.25;}
+.out-c-sub{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:9.5px;line-height:1.2;}
+.out-reg{background:#e2e8f0;color:#1e293b;padding:0 4px;border-radius:3px;font-size:9.5px;font-weight:800;flex-shrink:0;}
+
 </style>
 </head>
 <body>
@@ -209,10 +228,11 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
   <div class="pin-box">
     <div style="font-size:32px;margin-bottom:8px;">🔒</div>
     <h2>KSPO 안전점검팀 전용</h2>
-    <p>팀 공용 PIN 번호를 입력해 주세요.<br>(한 번 인증하면 이 기기에서 자동 유지됩니다)</p>
-    <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••••" onkeydown="if(event.key==='Enter')checkPin()" />
+    <p>본인 이름과 팀 공용 PIN 번호를 입력해 주세요.<br>(한 번 로그인하면 이 기기에서 자동 유지됩니다)</p>
+    <input id="pinUserName" type="text" maxlength="12" placeholder="본인 이름 (예: 홍길동)" style="width:100%;text-align:center;font-size:15px;font-weight:700;padding:10px;border:2px solid #cbd5e1;border-radius:10px;margin-bottom:8px;" onkeydown="if(event.key==='Enter')document.getElementById('pinInput').focus()" />
+    <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="PIN 번호" onkeydown="if(event.key==='Enter')checkPin()" />
     <div id="pinErr" class="pin-err"></div>
-    <button class="primary" style="width:100%;padding:10px;font-size:14px;" onclick="checkPin()">🔓 잠금 해제</button>
+    <button class="primary" style="width:100%;padding:10px;font-size:14px;" onclick="checkPin()">🔓 로그인 · 잠금 해제</button>
   </div>
 </div>
 
@@ -220,7 +240,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v9.7 세트시인성·D조서포트</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v10.1 일정고정·용역시인성</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -229,7 +249,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
       <option value="28상">2028년 상반기 (3회차)</option>
       <option value="28하">2028년 하반기 (4회차)</option>
     </select>
-    <input id="editorName" type="text" value="김상현" style="width:78px" title="수정자 이름" placeholder="수정자" />
+    <input id="editorName" type="text" value="" style="width:78px" title="수정자 이름 (로그인 시 자동입력)" placeholder="이름" onchange="localStorage.setItem(USER_NAME_KEY,this.value.trim())" />
     <button id="undoBtn" onclick="undo()" title="실행 취소 (Ctrl+Z)" disabled>↩ 되돌리기</button>
     <button class="mob" id="mobToggleBtn" onclick="toggleMobileView()">📱 모바일 뷰</button>
     <button class="xls" onclick="exportExcel()">📥 엑셀(.xlsx)</button>
@@ -448,7 +468,8 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
             <span style="font-size:11px;color:var(--muted);">(해당 날짜가 속한 주 월~금에 제주 자체점검 11개소 집중 배치)</span>
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+          <button class="danger" onclick="clearAllPins()">🔓 수동 고정(📌/주간) 전체 해제</button>
           <button class="primary" onclick="runAutoScheduleFromUI()">✨ 현재 설정으로 자동배치 실행</button>
         </div>
       </div>
@@ -587,6 +608,18 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
   </div>
 </div>
 
+
+<!-- COMPLEX SET DETAIL MODAL -->
+<div class="modal-bg" id="setModal">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-hdr">
+      <h3 id="smTitle">🏢 복합시설 세트 일정</h3>
+      <button onclick="closeModal('setModal')">✕ 닫기</button>
+    </div>
+    <div class="modal-body" id="smBody"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -598,6 +631,7 @@ const OUTDOOR_SPORTS = ['육상','축구','야구','테니스','국궁','게이�
 const STORAGE_KEY = 'kspo_safety_v91_prod_v1';
 const TEAM_PIN = '198819';
 const PIN_STORAGE_KEY = 'kspo_pin_auth_198819';
+const USER_NAME_KEY = 'kspo_user_name_v1';
 const CLIENT_ID = 'cli_' + Math.random().toString(36).slice(2, 10);
 const REGION_BLOCK = {
   '서울':0, '인천':1, '경기':1,
@@ -620,9 +654,10 @@ const FIREBASE_CONFIG = {
 let fbDb = null, fbRef = null, fbConnected = false, fbApplyingRemote = false, fbSaveTimer = null;
 const HOLIDAYS_2027 = ['2027-01-01','2027-02-08','2027-02-09','2027-03-01','2027-04-20','2027-05-05','2027-05-13','2027-06-06','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-04','2027-10-11','2027-12-25'];
 
-// Precompute 150m complex facility sets with unique ID, index, total, and color
-const COMPLEX_META = (() => {
-  const palette = ['#d97706','#0284c7','#7c3aed','#059669','#db2777','#ea580c','#4f46e5','#0d9488'];
+// Dynamic 150m complex facility sets separated by Self (S1..) vs Outsource (용1..)
+function getComplexMeta(customOutCfg) {
+  const paletteSelf = ['#d97706','#0284c7','#059669','#ea580c','#0d9488','#4f46e5'];
+  const paletteOut  = ['#7c3aed','#9333ea','#db2777','#6d28d9','#c026d3'];
   const map = {};
   const R = 6371;
   const dist = (a, b) => {
@@ -630,32 +665,41 @@ const COMPLEX_META = (() => {
     const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
     return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
   };
-  const used = new Set();
-  let gNum = 1;
-  RAW_FACILITIES.forEach(f => {
-    if (used.has(f.id)) return;
-    const grp = [f];
-    used.add(f.id);
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const o of RAW_FACILITIES) {
-        if (!used.has(o.id) && grp.some(g => dist(g, o) <= 0.15)) {
-          grp.push(o); used.add(o.id); changed = true;
+  const outCfg = customOutCfg || (state && curSeason() ? curSeason().outsource : null);
+
+  const buildPool = (pool, prefix, palette, isOutPool) => {
+    const used = new Set();
+    let gNum = 1;
+    pool.forEach(f => {
+      if (used.has(f.id)) return;
+      const grp = [f];
+      used.add(f.id);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const o of pool) {
+          if (!used.has(o.id) && grp.some(g => dist(g, o) <= 0.15)) {
+            grp.push(o); used.add(o.id); changed = true;
+          }
         }
       }
-    }
-    if (grp.length > 1) {
-      const gid = 'S' + gNum;
-      const col = palette[(gNum - 1) % palette.length];
-      grp.forEach((item, i) => {
-        map[item.id] = { gid, idx: i + 1, total: grp.length, color: col };
-      });
-      gNum++;
-    }
-  });
+      if (grp.length > 1) {
+        const gid = prefix + gNum;
+        const col = palette[(gNum - 1) % palette.length];
+        grp.forEach((item, i) => {
+          map[item.id] = { gid, idx: i + 1, total: grp.length, color: col, isOutPool };
+        });
+        gNum++;
+      }
+    });
+  };
+
+  const selfPool = RAW_FACILITIES.filter(f => !isOutsourceTarget(f, outCfg));
+  const outPool  = RAW_FACILITIES.filter(f => isOutsourceTarget(f, outCfg));
+  buildPool(selfPool, 'S', paletteSelf, false);
+  buildPool(outPool, '용', paletteOut, true);
   return map;
-})();
+}
 
 const ALL_REGION_OPTIONS = (() => {
   const sidos = [...new Set(RAW_FACILITIES.map(f => f.sido))].sort((a,b)=>a.localeCompare(b,'ko'));
@@ -699,6 +743,8 @@ function defaultSeasonData(season) {
       endDate: ''
     },
     assignments: {}, // facId -> { teamId, date, isOutsource?:bool }
+    pins: {},        // facId -> true
+    lockedWeeks: {}, // weekMonStr -> true
     statuses: {},    // facId -> '초안'|'협의중'|'공문발송'|'완료'
     national: [],
     logs: []
@@ -749,6 +795,8 @@ function loadState() {
       Object.keys(state.seasons).forEach(k => {
         if (!state.seasons[k].outsource) state.seasons[k].outsource = defaultSeasonData(k).outsource;
         if (!state.seasons[k].jejuWeek) state.seasons[k].jejuWeek = defaultSeasonData(k).jejuWeek;
+        if (!state.seasons[k].pins) state.seasons[k].pins = {};
+        if (!state.seasons[k].lockedWeeks) state.seasons[k].lockedWeeks = {};
         if (typeof state.seasons[k].outsource.xl2Day === 'undefined') {
           state.seasons[k].outsource.xl2Day = true;
           state.seasons[k].outsource.xl2DayTh = 30000;
@@ -834,23 +882,41 @@ function initFirebaseSync() {
 }
 
 function initPinGate() {
-  if (localStorage.getItem(PIN_STORAGE_KEY) === '1') {
+  const savedName = (localStorage.getItem(USER_NAME_KEY) || '').trim();
+  if (localStorage.getItem(PIN_STORAGE_KEY) === '1' && savedName) {
+    const ed = document.getElementById('editorName');
+    if (ed) ed.value = savedName;
     document.getElementById('pinOverlay').style.display = 'none';
     initFirebaseSync();
   } else {
+    const nameIn = document.getElementById('pinUserName');
+    if (nameIn && savedName) nameIn.value = savedName;
     document.getElementById('pinOverlay').style.display = 'flex';
-    setTimeout(() => document.getElementById('pinInput')?.focus(), 80);
+    setTimeout(() => {
+      if (savedName) document.getElementById('pinInput')?.focus();
+      else nameIn?.focus();
+    }, 80);
   }
 }
 
 function checkPin() {
+  const nameIn = document.getElementById('pinUserName');
+  const name = (nameIn?.value || '').trim();
   const v = document.getElementById('pinInput').value.trim();
+  if (!name) {
+    document.getElementById('pinErr').textContent = '본인 이름을 입력해 주세요.';
+    nameIn?.focus();
+    return;
+  }
   if (v === TEAM_PIN) {
     localStorage.setItem(PIN_STORAGE_KEY, '1');
+    localStorage.setItem(USER_NAME_KEY, name);
+    const ed = document.getElementById('editorName');
+    if (ed) ed.value = name;
     document.getElementById('pinOverlay').style.display = 'none';
     document.getElementById('pinErr').textContent = '';
     initFirebaseSync();
-    toast('🔓 팀 인증 완료! 실시간 동기화를 시작합니다.');
+    toast(`🔓 ${name}님 환영합니다! 실시간 동기화를 시작합니다.`);
   } else {
     document.getElementById('pinErr').textContent = 'PIN 번호가 일치하지 않습니다.';
     document.getElementById('pinInput').value = '';
@@ -861,7 +927,11 @@ function checkPin() {
 function lockApp() {
   localStorage.removeItem(PIN_STORAGE_KEY);
   document.getElementById('pinInput').value = '';
+  const savedName = (localStorage.getItem(USER_NAME_KEY) || '').trim();
+  const nameIn = document.getElementById('pinUserName');
+  if (nameIn) nameIn.value = savedName;
   document.getElementById('pinOverlay').style.display = 'flex';
+  setTimeout(() => document.getElementById('pinInput')?.focus(), 80);
 }
 function pushUndo() {
   undoStack.push(JSON.stringify(state));
@@ -1111,12 +1181,16 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
   let lastDate = startDateStr;
   let outEndDate = '';
 
-  // Pre-lock confirmed ('공문발송', '완료') assignments
-  if (lockConfirmed && sd.assignments) {
+  // Pre-lock confirmed ('공문발송', '완료'), manually pinned ('pins'), and locked-week ('lockedWeeks') assignments
+  const lockedWks = sd.lockedWeeks || {};
+  const pinnedMap = sd.pins || {};
+  if (sd.assignments) {
     Object.entries(sd.assignments).forEach(([fidStr, a]) => {
       const fid = Number(fidStr);
       const st = sd.statuses[fid] || '초안';
-      if (st === '공문발송' || st === '완료') {
+      const wkMon = getWeekMonFri(a.date).mon;
+      const isPinned = !!pinnedMap[fid] || !!lockedWks[wkMon];
+      if ((lockConfirmed && (st === '공문발송' || st === '완료')) || isPinned) {
         lockedIds.add(fid);
         assigns[fid] = { ...a };
         const eff = getEffort(fid, a.isOutsource);
@@ -1391,6 +1465,34 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
   return { assigns, lastDate, outEndDate, outCount: totalOutCount, lockedCount: lockedIds.size, expandedMons: allowedMons.size, overnights, count: Object.keys(assigns).length };
 }
 
+
+function toggleWeekLock(wkMon) {
+  pushUndo();
+  const sd = curSeason();
+  if (!sd.lockedWeeks) sd.lockedWeeks = {};
+  if (sd.lockedWeeks[wkMon]) {
+    delete sd.lockedWeeks[wkMon];
+    addLog('주간고정해제', `${wkMon} 주간 고정 해제`);
+    toast(`🔓 ${wkMon} 주간 고정을 해제했습니다.`);
+  } else {
+    sd.lockedWeeks[wkMon] = true;
+    addLog('주간고정', `${wkMon} 주간 일정 고정`);
+    toast(`🔒 ${wkMon} 주간 일정이 고정되었습니다. (자동재배치 시 유지)`);
+  }
+  saveState(); renderAll();
+}
+
+function clearAllPins() {
+  if (!confirm('📌 개별 시설 고정 및 🔒 주간 고정을 모두 해제하시겠습니까?')) return;
+  pushUndo();
+  const sd = curSeason();
+  sd.pins = {};
+  sd.lockedWeeks = {};
+  addLog('고정전체해제', '수동 고정(📌/주간) 전체 해제');
+  saveState(); renderAll();
+  toast('🔓 모든 수동 고정이 해제되었습니다.');
+}
+
 function pushSnapshot(label) {
   const sd = curSeason();
   if (!sd || !Object.keys(sd.assignments || {}).length) return;
@@ -1527,7 +1629,12 @@ function renderCalendar() {
     const wkHasOut = out.enabled && out.endDate && wk.some(d => d >= out.startDate && d <= out.endDate);
     const jwInfo = (sd.jejuWeek?.enabled && sd.jejuWeek?.date) ? getWeekMonFri(sd.jejuWeek.date) : { mon:'', fri:'' };
     const wkIsJeju = !!(jwInfo.mon && wk.some(d => d >= jwInfo.mon && d <= jwInfo.fri));
-    html += `<tr class="week-hdr ${wkHasOut?'out-wk':(wkIsJeju?'jeju-wk':'')}"><td colspan="6">${mo}월 ${wIdx+1}주차 (${wk[0].slice(5)} ~ ${wk[4].slice(5)}) ${wkHasOut ? '— 🤝 용역 합동 집중 투입 주간 (자체점검 자동 일시정지)' : (wkIsJeju ? '— 🏝️ 제주도 집중 점검주간 (전 조 합동 소화)' : '')}</td></tr>`;
+    const wkMonStr = wk[0];
+    const isWkLocked = !!(sd.lockedWeeks && sd.lockedWeeks[wkMonStr]);
+    html += `<tr class="week-hdr ${wkHasOut?'out-wk':(wkIsJeju?'jeju-wk':'')}"><td colspan="6">
+      <span>${mo}월 ${wIdx+1}주차 (${wk[0].slice(5)} ~ ${wk[4].slice(5)}) ${wkHasOut ? '— 🤝 용역 합동 집중 투입 주간' : (wkIsJeju ? '— 🏝️ 제주도 집중 점검주간 (전 조 합동 소화)' : '')}</span>
+      <button class="wk-lock-btn ${isWkLocked?'locked':''}" onclick="event.stopPropagation();toggleWeekLock('${wkMonStr}')">${isWkLocked?'🔒 이 주 고정됨':'🔓 이 주 고정'}</button>
+    </td></tr>`;
 
     if (sd.national.length > 0) {
       html += `<tr><td class="team-col nat-row">🔒 국가조<div style="font-size:10px;color:#854d0e;font-weight:500;">(외부일정 얹기)</div></td>`;
@@ -1558,8 +1665,8 @@ function renderCalendar() {
       html += `</tr>`;
     });
 
-    // Normal vulnerable teams
-    state.teams.forEach(t => {
+    // Normal vulnerable teams (hide in pure outsource weeks to keep 8 outsource rows compact)
+    if (!wkHasOut) state.teams.forEach(t => {
       const prefTxt = t.prefRegions?.length ? `<div style="font-size:9px;color:#15803d;margin-top:2px;">📍 ${esc(t.prefRegions.slice(0,2).join(', '))}${t.prefRegions.length>2?'…':''}</div>` : '';
       const supTxt = t.isSupport ? `<div class="sup-badge">🛡️ 서포트·내근병행</div>` : '';
       html += `<tr><td class="team-col">${esc(t.name)}<div style="font-size:10px;color:var(--muted);font-weight:500;">가중치 ${t.weight}%</div>${supTxt}${prefTxt}</td>`;
@@ -1597,6 +1704,91 @@ function renderCalendar() {
     : '<span style="color:var(--ok);font-weight:700;">✅ 350개소 전체 배정 완료!</span>';
 }
 
+
+function openSetModal(gid) {
+  const cMeta = getComplexMeta();
+  const members = RAW_FACILITIES.filter(f => cMeta[f.id]?.gid === gid);
+  if (!members.length) return;
+  const sd = curSeason();
+  const cm = cMeta[members[0].id];
+  const allTeams = [...state.teams, ...(sd.outsource.enabled ? getOutsourceTeams(sd.outsource) : [])];
+  const teamName = (tid) => {
+    if (!tid) return '미배정';
+    const t = allTeams.find(x => x.id === tid);
+    return t ? t.name : tid;
+  };
+
+  const rows = members.map(f => {
+    const a = sd.assignments[f.id];
+    const isOut = a ? !!a.isOutsource : isOutsourceTarget(f, sd.outsource);
+    const eff = getEffort(f.id, isOut);
+    const st = sd.statuses[f.id] || '초안';
+    const dt = a ? a.date : '';
+    const dows = ['일','월','화','수','목','금','토'];
+    const dtTxt = dt ? `${dt} (${dows[getDow(dt)]})${eff >= 2.0 ? ' ~ ' + addDays(dt, 1).slice(5) : ''}` : '미배정';
+    return { f, a, isOut, eff, st, dt, dtTxt, tName: teamName(a?.teamId) };
+  }).sort((x, y) => (x.dt || '9999').localeCompare(y.dt || '9999'));
+
+  const uniqueDates = [...new Set(rows.map(r => r.dt).filter(Boolean))];
+  const uniqueTeams = [...new Set(rows.map(r => r.a?.teamId).filter(Boolean))];
+  const totalEff = rows.reduce((s, r) => s + r.eff, 0);
+
+  document.getElementById('smTitle').innerHTML = `<span style="color:${cm.color};">🏢 ${gid} 복합시설 세트</span> (${members.length}개소 · 총 ${totalEff.toFixed(2).replace(/\.00$/,'')}일)`;
+  document.getElementById('smBody').innerHTML = `
+    <div style="background:#f8fafc;border:1px solid var(--border);border-left:4px solid ${cm.color};border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;">
+      <div><b>위치:</b> ${esc(members[0].sido + ' ' + members[0].sigungu)} · ${esc(members[0].addr)}</div>
+      <div style="margin-top:4px;">
+        <b>배정 요약:</b>
+        ${uniqueTeams.length <= 1 ? `<span style="color:var(--ok);font-weight:700;">✅ 동일 조 전담 (${esc(teamName(uniqueTeams[0]))})</span>` : `<span style="color:var(--danger);font-weight:700;">⚠️ ${uniqueTeams.length}개 조로 분산됨</span>`}
+        ·
+        ${uniqueDates.length <= 1 ? `<b>당일 일괄 (${uniqueDates[0] || '미배정'})</b>` : `<span style="color:#d97706;font-weight:700;">📅 ${uniqueDates.length}일에 걸쳐 배치됨 (${uniqueDates.map(d=>d.slice(5)).join(', ')})</span>`}
+      </div>
+    </div>
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="text-align:left;">시설명</th>
+          <th>유형</th>
+          <th>공수</th>
+          <th>배정 조</th>
+          <th>점검 일정</th>
+          <th>이동</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td style="text-align:left;font-weight:700;">
+              <i class="dot dot-${r.st}"></i> ${esc(r.f.name)}
+            </td>
+            <td>${r.isOut ? '<span class="tag-mini tag-out">용역</span>' : '<span style="font-size:11px;color:var(--muted);">자체</span>'}</td>
+            <td>${r.eff}일</td>
+            <td><b>${esc(r.tName)}</b></td>
+            <td style="font-weight:700;color:${r.dt?'var(--primary)':'var(--muted)'};">${r.dtTxt}</td>
+            <td>
+              ${r.dt ? `<button style="padding:3px 7px;font-size:11px;" onclick="jumpToFacDate(${r.f.id},'${r.dt}')">📅 보기</button>` : ''}
+              <button style="padding:3px 7px;font-size:11px;" onclick="closeModal('setModal');openFacModal(${r.f.id})">수정</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+  openModal('setModal');
+}
+
+function jumpToFacDate(fid, dateStr) {
+  closeModal('setModal');
+  if (dateStr) currentMonth = dateStr.slice(0, 7);
+  const f = RAW_FACILITIES.find(x => x.id === fid);
+  if (f) {
+    const inp = document.getElementById('calSearch');
+    if (inp) inp.value = f.name;
+  }
+  renderCalendar();
+  toast(`📅 ${dateStr} (${f ? f.name : ''}) 위치로 이동했습니다.`);
+}
+
 function hlSet(gid, on) {
   if (!gid) return;
   document.querySelectorAll(`[data-set-gid="${gid}"]`).forEach(el => el.classList.toggle('set-hl', on));
@@ -1609,12 +1801,43 @@ function renderOnePill(it, sd, q, team, insideBox) {
   const prefHit = !team.isOut && matchesPref(f, team);
   const isOutOnly = it.isOut && it.part > 0 && it.staffDay > 0 && it.part !== it.staffDay;
   const isStaffJoin = it.isOut && it.part > 0 && it.staffDay > 0 && it.part === it.staffDay;
-  const cm = COMPLEX_META[f.id];
+  const wkMon = sd.assignments[f.id] ? getWeekMonFri(sd.assignments[f.id].date).mon : '';
+  const isPinned = !!(sd.pins?.[f.id] || (wkMon && sd.lockedWeeks?.[wkMon]));
+  const cm = getComplexMeta()[f.id];
+
+  // Clean 2-line card for Outsource rows (team.isOut) so facility name & 1/2▶ never get clipped!
+  if (team.isOut && !insideBox) {
+    const oCls = [
+      'out-card',
+      isStaffJoin ? 'staff-join' : (isOutOnly ? 'out-only' : 'staff-join'),
+      isPinned ? 'pinned' : '',
+      match ? 'hl-match' : '',
+      st==='완료' ? 'done' : ''
+    ].join(' ');
+    const partLbl = it.part===1 ? '1/2▶' : (it.part===2 ? '◀2/2' : '당일');
+    const roleLbl = isStaffJoin ? '체시법 참여' : (isOutOnly ? '용역단독' : '체시법 투입');
+    const roleCls = isOutOnly ? 'tag-only' : 'tag-staff';
+    const setMini = cm ? `<span class="tag-mini set-click" style="background:${cm.color}22;color:${cm.color};border:1px solid ${cm.color}66;" onclick="event.stopPropagation();openSetModal('${cm.gid}')">${cm.gid}</span>` : '';
+    const pinMini = isPinned ? `<span class="tag-mini tag-pin">📌</span>` : '';
+    return `<div class="${oCls}" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+roleLbl+')')}">
+      <div class="out-c-top">
+        <i class="dot dot-${st}"></i>
+        <span class="out-reg">${esc(f.sido)}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.name)}</span>
+      </div>
+      <div class="out-c-sub">
+        <span><span class="tag-mini ${roleCls}">${roleLbl}</span> ${setMini} ${pinMini}</span>
+        <span style="font-weight:800;color:#4c1d95;flex-shrink:0;">${partLbl}</span>
+      </div>
+    </div>`;
+  }
+
   const cls = [
     'fac-pill',
     it.part===1 ? 'two-d1' : (it.part===2 ? 'two-d2' : ''),
     it.isOut ? 'is-out' : '',
     isOutOnly ? 'out-only' : '',
+    isPinned ? 'pinned' : '',
     match ? 'hl-match' : '',
     st==='완료' ? 'done' : ''
   ].join(' ');
@@ -1622,9 +1845,11 @@ function renderOnePill(it, sd, q, team, insideBox) {
   const outBadge = isStaffJoin ? '<span class="tag-mini tag-staff">체시법</span>' : (isOutOnly ? '<span class="tag-mini tag-only">용역단독</span>' : (it.isOut ? '<span class="tag-mini tag-out">용역</span>' : ''));
   const setStyle = (cm && !insideBox) ? `style="border-left:4px solid ${cm.color};"` : '';
   const setAttr = (cm && !insideBox) ? `data-set-gid="${cm.gid}" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)"` : '';
-  const setBadge = (cm && !insideBox) ? `<span class="tag-mini" style="background:${cm.color}18;color:${cm.color};border:1px solid ${cm.color}66;" title="복합시설 ${cm.gid} (${cm.idx}/${cm.total})">${cm.gid} ${cm.idx}/${cm.total}</span>` : '';
+  const setBadge = (cm && !insideBox) ? `<span class="tag-mini set-click" style="background:${cm.color}18;color:${cm.color};border:1px solid ${cm.color}66;" title="클릭하여 ${cm.gid} 세트 전체 일정 보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')">${cm.gid} ${cm.idx}/${cm.total}</span>` : '';
+  const pinBadge = isPinned ? '<span class="tag-mini tag-pin" title="일정 고정됨">📌</span>' : '';
   return `<div class="${cls}" ${setStyle} ${setAttr} draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+getEffort(f.id,it.isOut)+'일)')}">
     <i class="dot dot-${st}"></i>
+    ${pinBadge}
     ${outBadge}
     ${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}
     ${setBadge}
@@ -1643,21 +1868,22 @@ function renderCellPills(items, sd, q, team) {
     return Object.entries(regs).map(([k,c])=>`<div class="reg-badge">${esc(k)} (${c})</div>`).join('');
   }
   // Group same-day items sharing the same complex groupId into a single visual box
+  const cMeta = getComplexMeta();
   const used = new Set();
   let out = '';
   items.forEach((it, idx) => {
     if (used.has(idx)) return;
-    const cm = COMPLEX_META[it.fid];
+    const cm = cMeta[it.fid];
     if (cm) {
       const mates = [];
       items.forEach((o, oIdx) => {
-        if (!used.has(oIdx) && COMPLEX_META[o.fid]?.gid === cm.gid) {
+        if (!used.has(oIdx) && cMeta[o.fid]?.gid === cm.gid) {
           mates.push(o); used.add(oIdx);
         }
       });
       if (mates.length >= 2) {
         out += `<div class="set-group-box" data-set-gid="${cm.gid}" style="border-left-color:${cm.color};background:${cm.color}0d;" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)">
-          <div class="set-group-hdr" style="color:${cm.color};"><span>🏢 ${cm.gid} 복합세트 (${mates.length}/${cm.total})</span></div>
+          <div class="set-group-hdr set-click" style="color:${cm.color};" title="클릭하여 ${cm.gid} 세트 전체 일정 보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')"><span>🏢 ${cm.gid} 복합세트 (${mates.length}/${cm.total}) 🔎</span></div>
           ${mates.map(m => renderOnePill(m, sd, q, team, true)).join('')}
         </div>`;
         return;
@@ -1811,6 +2037,10 @@ function openFacModal(fid) {
       </select>
     </div>` : ''}
     <div class="form-row">
+      <label>일정 고정(핀)</label>
+      <label style="min-width:auto;font-weight:700;color:#0f766e;"><input type="checkbox" id="fmPin" ${sd.pins?.[fid]?'checked':''} /> 📌 이 시설 일정 고정 (자동재배치 시 이동 안 함)</label>
+    </div>
+    <div class="form-row">
       <label>공문·진행 상태</label>
       <select id="fmStatus">
         ${['초안','협의중','공문발송','완료'].map(x=>`<option ${st===x?'selected':''}>${x}</option>`).join('')}
@@ -1863,6 +2093,9 @@ function saveFacModal(fid) {
   else delete sd.assignments[fid];
 
   sd.statuses[fid] = st;
+  if (!sd.pins) sd.pins = {};
+  if (document.getElementById('fmPin')?.checked) sd.pins[fid] = true;
+  else delete sd.pins[fid];
   if (getEffort(fid) !== eff) {
     state.masterEffort[fid] = { days: eff, manual: true };
     addLog('실측공수보정', `${f.name}: ${eff}일로 보정 (4회차 승계)`);
