@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v9.5 지방출장요일·동선보호)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v9.7 세트시인성·D조서포트)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -192,6 +192,16 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 .pill-on{display:inline-block;background:#dcfce7;color:#166534;font-weight:700;font-size:10px;padding:1px 6px;border-radius:99px;margin-left:4px;}
 .pill-off{display:inline-block;background:#f1f5f9;color:#64748b;font-weight:700;font-size:10px;padding:1px 6px;border-radius:99px;margin-left:4px;}
 
+
+.week-hdr.jeju-wk td{background:#e0f2fe !important;color:#0369a1 !important;}
+.jeju-pill{background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px;}
+
+
+.set-group-box{border:1.5px solid #cbd5e1;border-left:4px solid #f59e0b;border-radius:6px;padding:3px 4px 1px 4px;margin-bottom:4px;background:#fffbeb;transition:.15s;}
+.set-group-hdr{font-size:9.5px;font-weight:800;margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;}
+.fac-pill.set-hl, .set-group-box.set-hl{outline:2px solid #2563eb !important;box-shadow:0 0 0 3px rgba(37,99,235,.22) !important;background:#eff6ff !important;transform:translateY(-1px);}
+.sup-badge{display:inline-block;background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:99px;margin-top:2px;}
+
 </style>
 </head>
 <body>
@@ -210,7 +220,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v9.5 지방출장요일·동선보호</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v9.7 세트시인성·D조서포트</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -429,6 +439,15 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
           <label style="color:#92400e;font-weight:700;"><input type="checkbox" id="cComplexSameTeam" checked /> <b>[복합시설 동일 조 전담 배치] 반경 150m 세트 묶음:</b> 같은 부지·건물(체육관+수영장 등)은 절대 다른 조로 찢지 않고 한 개 조가 전담(합산 1.0일 이하 당일 일괄, 초과 시 연속일 배정 · 태블릿 업로드 일원화)</label>
           <label><input type="checkbox" id="c3Cluster" checked /> <b>[GPS 최단거리 동선 최적화]:</b> 권역 내에서 가나다순 대신 실제 위·경도 최단거리(최근접 이웃) 순으로 연속 배치</label>
         </div>
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;padding:10px 12px;border-radius:8px;margin-bottom:12px;">
+          <div style="font-weight:800;font-size:12px;color:#0369a1;margin-bottom:6px;">🏝️ 제주도 집중 점검주간 지정 (전 조 합동 1주일 집중 소화)</div>
+          <div class="form-row" style="margin-bottom:4px;">
+            <label style="min-width:auto;"><input type="checkbox" id="jejuEnabled" checked /> 제주도 점검주간 고정</label>
+            <span style="font-size:12px;margin-left:6px;">주간 날짜 선택:</span>
+            <input id="jejuDate" type="date" />
+            <span style="font-size:11px;color:var(--muted);">(해당 날짜가 속한 주 월~금에 제주 자체점검 11개소 집중 배치)</span>
+          </div>
+        </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
           <button class="primary" onclick="runAutoScheduleFromUI()">✨ 현재 설정으로 자동배치 실행</button>
         </div>
@@ -601,8 +620,9 @@ const FIREBASE_CONFIG = {
 let fbDb = null, fbRef = null, fbConnected = false, fbApplyingRemote = false, fbSaveTimer = null;
 const HOLIDAYS_2027 = ['2027-01-01','2027-02-08','2027-02-09','2027-03-01','2027-04-20','2027-05-05','2027-05-13','2027-06-06','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-04','2027-10-11','2027-12-25'];
 
-// Precompute 150m complex facility set IDs for UI display
-const COMPLEX_SET_SIZE = (() => {
+// Precompute 150m complex facility sets with unique ID, index, total, and color
+const COMPLEX_META = (() => {
+  const palette = ['#d97706','#0284c7','#7c3aed','#059669','#db2777','#ea580c','#4f46e5','#0d9488'];
   const map = {};
   const R = 6371;
   const dist = (a, b) => {
@@ -610,10 +630,29 @@ const COMPLEX_SET_SIZE = (() => {
     const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
     return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
   };
+  const used = new Set();
+  let gNum = 1;
   RAW_FACILITIES.forEach(f => {
-    let cnt = 0;
-    RAW_FACILITIES.forEach(o => { if (dist(f, o) <= 0.15) cnt++; });
-    map[f.id] = cnt;
+    if (used.has(f.id)) return;
+    const grp = [f];
+    used.add(f.id);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const o of RAW_FACILITIES) {
+        if (!used.has(o.id) && grp.some(g => dist(g, o) <= 0.15)) {
+          grp.push(o); used.add(o.id); changed = true;
+        }
+      }
+    }
+    if (grp.length > 1) {
+      const gid = 'S' + gNum;
+      const col = palette[(gNum - 1) % palette.length];
+      grp.forEach((item, i) => {
+        map[item.id] = { gid, idx: i + 1, total: grp.length, color: col };
+      });
+      gNum++;
+    }
   });
   return map;
 })();
@@ -645,6 +684,7 @@ function defaultSeasonData(season) {
   return {
     startDate: isFirst ? `${yr}-02-15` : `${yr}-07-05`,
     endDate: isFirst ? `${yr}-06-30` : `${yr}-11-30`,
+    jejuWeek: { enabled: true, date: isFirst ? `${yr}-04-12` : `${yr}-09-06` },
     outsource: {
       enabled: true,
       startDate: isFirst ? `${yr}-05-10` : `${yr}-10-11`,
@@ -674,7 +714,7 @@ function defaultState() {
       { id:'A', name:'취약 A조', weight:100, offDays:[], prefRegions:[], provDays:[1,2,3,4] },
       { id:'B', name:'취약 B조', weight:100, offDays:[], prefRegions:[], provDays:[1,2,3,4] },
       { id:'C', name:'취약 C조', weight:100, offDays:[], prefRegions:[], provDays:[1,2,3,4] },
-      { id:'D', name:'취약 D조', weight:60,  offDays:[2,3], prefRegions:['경기 군포시'], provDays:[4,5] }
+      { id:'D', name:'취약 D조', weight:40,  offDays:[2,3], prefRegions:['경기 군포시'], provDays:[4,5], isSupport:true }
     ],
     blockedDates: [...HOLIDAYS_2027],
     sandwichMode: 'bridge', // 'none' | 'bridge' | 'week'
@@ -697,7 +737,7 @@ function loadState() {
     if (raw) {
       state = JSON.parse(raw);
       // Ensure new fields exist
-      state.teams.forEach(t => { if (!t.prefRegions) t.prefRegions = []; if (!t.provDays) t.provDays = (t.id==='D' ? [4,5] : [1,2,3,4]); });
+      state.teams.forEach(t => { if (!t.prefRegions) t.prefRegions = []; if (!t.provDays) t.provDays = (t.id==='D' ? [4,5] : [1,2,3,4]); if (typeof t.isSupport === 'undefined') t.isSupport = (t.id === 'D'); });
       if (!state.sandwichMode) state.sandwichMode = 'bridge';
       if (!state.outOverrides) state.outOverrides = {};
       if (typeof state.concepts.c0MetroFirst === 'undefined') state.concepts.c0MetroFirst = true;
@@ -708,6 +748,7 @@ function loadState() {
       if (!state.snapshots) state.snapshots = [];
       Object.keys(state.seasons).forEach(k => {
         if (!state.seasons[k].outsource) state.seasons[k].outsource = defaultSeasonData(k).outsource;
+        if (!state.seasons[k].jejuWeek) state.seasons[k].jejuWeek = defaultSeasonData(k).jejuWeek;
         if (typeof state.seasons[k].outsource.xl2Day === 'undefined') {
           state.seasons[k].outsource.xl2Day = true;
           state.seasons[k].outsource.xl2DayTh = 30000;
@@ -897,6 +938,15 @@ function parseDate(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y
 function fmtDate(dt){ return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`; }
 function addDays(s, n){ const dt=parseDate(s); dt.setDate(dt.getDate()+n); return fmtDate(dt); }
 function getDow(s){ return parseDate(s).getDay(); } // 0 Sun..6 Sat
+
+function getWeekMonFri(dateStr) {
+  if (!dateStr) return { mon: '', fri: '' };
+  const w = getDow(dateStr);
+  const diff = w === 0 ? -6 : 1 - w;
+  const mon = addDays(dateStr, diff);
+  const fri = addDays(mon, 4);
+  return { mon, fri };
+}
 
 function getSandwichBlockedSet(blockedArr, mode) {
   const bSet = new Set(blockedArr || state.blockedDates);
@@ -1128,6 +1178,17 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       return true;
     };
 
+    // Guard: Prevent lone Friday provincial jump when Thursday was Metro (e.g., D조 목:서울 → 금:제천 차단!)
+    const fridayProvOk = (d) => {
+      if (!isProv || getDow(d) !== 5) return true;
+      const thu = addDays(d, -1);
+      const thuLoc = pDayLoc[team.id]?.[thu];
+      if (!thuLoc) return true; // Thursday empty -> OK
+      if (METRO_SIDO.has(thuLoc.sido)) return false; // Thursday was Metro -> do NOT jump to province on Friday!
+      if (haversine(thuLoc.lat, thuLoc.lng, bundle.lat, bundle.lng) > 90) return false; // Too far from Thursday's province
+      return true;
+    };
+
     const canPlace2Day = (d, tmpLoad) => {
       const d2 = addDays(d, 1);
       if (isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) || isMonBlocked(d)) return false;
@@ -1141,7 +1202,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       for (const d of availDates) {
         if (isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) || isMonBlocked(d)) continue;
         const u = pLoad[team.id][d] || 0;
-        if (u + totalDays <= 1.05 && sameDayCompatible(d)) {
+        if (u + totalDays <= 1.05 && sameDayCompatible(d) && fridayProvOk(d)) {
           items.forEach(f => {
             pAssigns[f.id] = { teamId: team.id, date: d, isOutsource: isOutPhase };
           });
@@ -1180,7 +1241,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
             ptr++;
           } else {
             const u = tmpLoad[d] || 0;
-            if (u + f.days <= 1.05 && (u === 0 || sameDayCompatible(d))) {
+            if (u + f.days <= 1.05 && (u === 0 || sameDayCompatible(d)) && fridayProvOk(d)) {
               tmpLoad[d] = +(u + f.days).toFixed(2);
               placedMap.push({ f, date: d, endDate: d });
               if (d > maxD) maxD = d;
@@ -1238,22 +1299,53 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       }
     }
 
-    // PHASE 1 & 3: Self-inspection
+    // PHASE 1.5: Designated Jeju Inspection Week (if enabled)
+    const jw = sd.jejuWeek || { enabled: false, date: '' };
+    const { mon: jMon, fri: jFri } = (jw.enabled && jw.date) ? getWeekMonFri(jw.date) : { mon: '', fri: '' };
+    const jejuBundles = jMon ? selfBundles.filter(b => b.sido === '제주') : [];
+    const mainlandBundles = jMon ? selfBundles.filter(b => b.sido !== '제주') : selfBundles;
+
+    if (jMon && jejuBundles.length > 0) {
+      // During Jeju week, allow Mon~Thu (or team provDays) so all Jeju facilities finish in 1 week
+      const jejuDates = allCandDates.filter(d => d >= jMon && d <= jFri);
+      const noMonBlock = () => false;
+      for (const b of jejuBundles) {
+        const sortedTeams = [...teams].sort((a, bTeam) => (pTotal[a.id] / (a.weight || 100)) - (pTotal[bTeam.id] / (bTeam.weight || 100)));
+        let placed = false;
+        for (const t of sortedTeams) {
+          const endD = placeBundleOnTeam(b, t, jejuDates, pAssigns, pLoad, pTotal, pDayLoc, false, noMonBlock, '', '', xlCounterRef);
+          if (endD) {
+            if (endD > pLast) pLast = endD;
+            placed = true;
+            break;
+          }
+        }
+        // Fallback if Jeju week is full (e.g., too many holidays): put back into mainland pool
+        if (!placed) mainlandBundles.push(b);
+      }
+    }
+
+    // PHASE 1 & 3: Mainland Self-inspection (exclude Outsource window & Jeju week)
     const selfDates = allCandDates.filter(d => {
       if (isMonBlocked(d)) return false;
       if (outCfg.enabled && pOutEnd && d >= outCfg.startDate && d <= pOutEnd) return false;
+      if (jMon && d >= jMon && d <= jFri) return false;
       return true;
     });
 
-    for (const b of selfBundles) {
+    for (const b of mainlandBundles) {
       const rep = b.items[0];
       const minNorm = Math.min(...teams.map(t => pTotal[t.id] / (t.weight || 100)));
+      const isProvB = !METRO_SIDO.has(b.sido);
       const sortedTeams = [...teams].sort((a, bTeam) => {
         const nA = pTotal[a.id] / (a.weight || 100);
         const nB = pTotal[bTeam.id] / (bTeam.weight || 100);
-        const prefA = matchesPref(rep, a) && (nA - minNorm < 3.2) ? -0.35 : 0;
-        const prefB = matchesPref(rep, bTeam) && (nB - minNorm < 3.2) ? -0.35 : 0;
-        return (nA + prefA) - (nB + prefB);
+        const prefA = matchesPref(rep, a) && (nA - minNorm < 3.2) ? -0.45 : 0;
+        const prefB = matchesPref(rep, bTeam) && (nB - minNorm < 3.2) ? -0.45 : 0;
+        // Support team (e.g. D조 내근병행): prioritize A/B/C for non-preferred provincial trips
+        const supPenA = (a.isSupport && isProvB && !matchesPref(rep, a)) ? 5.0 : 0;
+        const supPenB = (bTeam.isSupport && isProvB && !matchesPref(rep, bTeam)) ? 5.0 : 0;
+        return (nA + prefA + supPenA) - (nB + prefB + supPenB);
       });
 
       for (const t of sortedTeams) {
@@ -1392,6 +1484,7 @@ function renderKPI() {
     <span>시작 <b>${sd.startDate}</b></span>
     <span>예상마감 <b>${lastDate}</b></span>
     ${out.enabled && out.endDate ? `<span class="out-pill">🤝 용역 ${out.startDate.slice(5)}~${out.endDate.slice(5)} (${out.teamCount}조)</span>` : ''}
+    ${sd.jejuWeek?.enabled && sd.jejuWeek?.date ? (() => { const jw=getWeekMonFri(sd.jejuWeek.date); return `<span class="jeju-pill">🏝️ 제주주간 ${jw.mon.slice(5)}~${jw.fri.slice(5)}</span>`; })() : ''}
     ${overrun ? `<span class="warn-pill">⚠️ 목표마감(${sd.endDate}) 초과</span>` : ''}
   `;
 }
@@ -1432,7 +1525,9 @@ function renderCalendar() {
 
   weeks.forEach((wk, wIdx) => {
     const wkHasOut = out.enabled && out.endDate && wk.some(d => d >= out.startDate && d <= out.endDate);
-    html += `<tr class="week-hdr ${wkHasOut?'out-wk':''}"><td colspan="6">${mo}월 ${wIdx+1}주차 (${wk[0].slice(5)} ~ ${wk[4].slice(5)}) ${wkHasOut ? '— 🤝 용역 합동 집중 투입 주간 (자체점검 자동 일시정지)' : ''}</td></tr>`;
+    const jwInfo = (sd.jejuWeek?.enabled && sd.jejuWeek?.date) ? getWeekMonFri(sd.jejuWeek.date) : { mon:'', fri:'' };
+    const wkIsJeju = !!(jwInfo.mon && wk.some(d => d >= jwInfo.mon && d <= jwInfo.fri));
+    html += `<tr class="week-hdr ${wkHasOut?'out-wk':(wkIsJeju?'jeju-wk':'')}"><td colspan="6">${mo}월 ${wIdx+1}주차 (${wk[0].slice(5)} ~ ${wk[4].slice(5)}) ${wkHasOut ? '— 🤝 용역 합동 집중 투입 주간 (자체점검 자동 일시정지)' : (wkIsJeju ? '— 🏝️ 제주도 집중 점검주간 (전 조 합동 소화)' : '')}</td></tr>`;
 
     if (sd.national.length > 0) {
       html += `<tr><td class="team-col nat-row">🔒 국가조<div style="font-size:10px;color:#854d0e;font-weight:500;">(외부일정 얹기)</div></td>`;
@@ -1466,7 +1561,8 @@ function renderCalendar() {
     // Normal vulnerable teams
     state.teams.forEach(t => {
       const prefTxt = t.prefRegions?.length ? `<div style="font-size:9px;color:#15803d;margin-top:2px;">📍 ${esc(t.prefRegions.slice(0,2).join(', '))}${t.prefRegions.length>2?'…':''}</div>` : '';
-      html += `<tr><td class="team-col">${esc(t.name)}<div style="font-size:10px;color:var(--muted);font-weight:500;">가중치 ${t.weight}%</div>${prefTxt}</td>`;
+      const supTxt = t.isSupport ? `<div class="sup-badge">🛡️ 서포트·내근병행</div>` : '';
+      html += `<tr><td class="team-col">${esc(t.name)}<div style="font-size:10px;color:var(--muted);font-weight:500;">가중치 ${t.weight}%</div>${supTxt}${prefTxt}</td>`;
       wk.forEach(d => {
         const reason = getBlockReason(d, t, state.concepts, sandwichSet);
         const dow = getDow(d);
@@ -1501,6 +1597,41 @@ function renderCalendar() {
     : '<span style="color:var(--ok);font-weight:700;">✅ 350개소 전체 배정 완료!</span>';
 }
 
+function hlSet(gid, on) {
+  if (!gid) return;
+  document.querySelectorAll(`[data-set-gid="${gid}"]`).forEach(el => el.classList.toggle('set-hl', on));
+}
+
+function renderOnePill(it, sd, q, team, insideBox) {
+  const f = RAW_FACILITIES.find(x=>x.id===it.fid);
+  const st = sd.statuses[f.id] || '초안';
+  const match = q && (f.name.toLowerCase().includes(q) || f.sido.includes(q) || f.sigungu.includes(q));
+  const prefHit = !team.isOut && matchesPref(f, team);
+  const isOutOnly = it.isOut && it.part > 0 && it.staffDay > 0 && it.part !== it.staffDay;
+  const isStaffJoin = it.isOut && it.part > 0 && it.staffDay > 0 && it.part === it.staffDay;
+  const cm = COMPLEX_META[f.id];
+  const cls = [
+    'fac-pill',
+    it.part===1 ? 'two-d1' : (it.part===2 ? 'two-d2' : ''),
+    it.isOut ? 'is-out' : '',
+    isOutOnly ? 'out-only' : '',
+    match ? 'hl-match' : '',
+    st==='완료' ? 'done' : ''
+  ].join(' ');
+  const label = it.part===1 ? `${f.name} [1/2▶]` : (it.part===2 ? `◀ ${f.name} [2/2]` : f.name);
+  const outBadge = isStaffJoin ? '<span class="tag-mini tag-staff">체시법</span>' : (isOutOnly ? '<span class="tag-mini tag-only">용역단독</span>' : (it.isOut ? '<span class="tag-mini tag-out">용역</span>' : ''));
+  const setStyle = (cm && !insideBox) ? `style="border-left:4px solid ${cm.color};"` : '';
+  const setAttr = (cm && !insideBox) ? `data-set-gid="${cm.gid}" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)"` : '';
+  const setBadge = (cm && !insideBox) ? `<span class="tag-mini" style="background:${cm.color}18;color:${cm.color};border:1px solid ${cm.color}66;" title="복합시설 ${cm.gid} (${cm.idx}/${cm.total})">${cm.gid} ${cm.idx}/${cm.total}</span>` : '';
+  return `<div class="${cls}" ${setStyle} ${setAttr} draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+getEffort(f.id,it.isOut)+'일)')}">
+    <i class="dot dot-${st}"></i>
+    ${outBadge}
+    ${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}
+    ${setBadge}
+    <span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
+  </div>`;
+}
+
 function renderCellPills(items, sd, q, team) {
   if (calViewMode === 'region' && items.length > 0) {
     const regs = {};
@@ -1511,31 +1642,31 @@ function renderCellPills(items, sd, q, team) {
     });
     return Object.entries(regs).map(([k,c])=>`<div class="reg-badge">${esc(k)} (${c})</div>`).join('');
   }
-  return items.map(it => {
-    const f = RAW_FACILITIES.find(x=>x.id===it.fid);
-    const st = sd.statuses[f.id] || '초안';
-    const match = q && (f.name.toLowerCase().includes(q) || f.sido.includes(q) || f.sigungu.includes(q));
-    const prefHit = !team.isOut && matchesPref(f, team);
-    const isOutOnly = it.isOut && it.part > 0 && it.staffDay > 0 && it.part !== it.staffDay;
-    const isStaffJoin = it.isOut && it.part > 0 && it.staffDay > 0 && it.part === it.staffDay;
-    const cls = [
-      'fac-pill',
-      it.part===1 ? 'two-d1' : (it.part===2 ? 'two-d2' : ''),
-      it.isOut ? 'is-out' : '',
-      isOutOnly ? 'out-only' : '',
-      match ? 'hl-match' : '',
-      st==='완료' ? 'done' : ''
-    ].join(' ');
-    const label = it.part===1 ? `${f.name} [1/2▶]` : (it.part===2 ? `◀ ${f.name} [2/2]` : f.name);
-    const outBadge = isStaffJoin ? '<span class="tag-mini tag-staff">체시법</span>' : (isOutOnly ? '<span class="tag-mini tag-only">용역단독</span>' : (it.isOut ? '<span class="tag-mini tag-out">용역</span>' : ''));
-    return `<div class="${cls}" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+getEffort(f.id,it.isOut)+'일)')}">
-      <i class="dot dot-${st}"></i>
-      ${outBadge}
-      ${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}
-      ${COMPLEX_SET_SIZE[f.id] > 1 ? '<span class="tag-mini tag-set" title="반경 150m 복합시설 동일조 전담 세트">세트</span>' : ''}
-      <span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
-    </div>`;
-  }).join('');
+  // Group same-day items sharing the same complex groupId into a single visual box
+  const used = new Set();
+  let out = '';
+  items.forEach((it, idx) => {
+    if (used.has(idx)) return;
+    const cm = COMPLEX_META[it.fid];
+    if (cm) {
+      const mates = [];
+      items.forEach((o, oIdx) => {
+        if (!used.has(oIdx) && COMPLEX_META[o.fid]?.gid === cm.gid) {
+          mates.push(o); used.add(oIdx);
+        }
+      });
+      if (mates.length >= 2) {
+        out += `<div class="set-group-box" data-set-gid="${cm.gid}" style="border-left-color:${cm.color};background:${cm.color}0d;" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)">
+          <div class="set-group-hdr" style="color:${cm.color};"><span>🏢 ${cm.gid} 복합세트 (${mates.length}/${cm.total})</span></div>
+          ${mates.map(m => renderOnePill(m, sd, q, team, true)).join('')}
+        </div>`;
+        return;
+      }
+    }
+    used.add(idx);
+    out += renderOnePill(it, sd, q, team, false);
+  });
+  return out;
 }
 
 function toggleCalMode() {
@@ -1981,7 +2112,8 @@ function buildPrinciplesHTML() {
             <br>↳ 같은 건물·부지(체육관+수영장 등)는 태블릿 업로드·수검 대응 일원화를 위해 <b>1개 조 전담</b> (1.0일↓ 당일 일괄 / 초과 시 연속일)
           </li>
           <li><b>초반 수도권 우선:</b> 서울 → 경기·인천 선소화 ${onOff(c.c0MetroFirst)}</li>
-          <li><b>권역 동시 집중 투입:</b> 충청→강원→대경→부울경→호남→제주 전 조 합동 릴레이 ${onOff(c.c4RegionRelay !== false)}</li>
+          <li><b>권역 동시 집중 투입:</b> 충청→강원→대경→부울경→호남 전 조 합동 릴레이 ${onOff(c.c4RegionRelay !== false)}</li>
+          <li><b>🏝️ 제주도 집중 점검주간:</b> ${sd.jejuWeek?.enabled && sd.jejuWeek?.date ? (() => { const j=getWeekMonFri(sd.jejuWeek.date); return `<b>${j.mon} ~ ${j.fri}</b> (1주 집중 소화)`; })() : '미지정'}</li>
           <li><b>GPS 최단거리 동선:</b> 권역 내 위·경도 최근접 이웃 순 ${onOff(c.c3Cluster)}</li>
         </ul>
       </div>
@@ -1992,7 +2124,7 @@ function buildPrinciplesHTML() {
           <li><b>취약조 편성 & 지방출장 가능 요일:</b> ${state.teams.map(t => {
             const dn=['','월','화','수','목','금'];
             const pd=(t.provDays||[1,2,3,4]).map(x=>dn[x]).join('');
-            return `${esc(t.name)}(${t.weight}% · 지방:${pd||'없음'})`;
+            return `${esc(t.name)}(${t.weight}%${t.isSupport?'·서포트/내근병행':''} · 지방:${pd||'없음'})`;
           }).join(', ')}</li>
           <li><b>당일 원거리 이동 차단:</b> 같은 날 서로 45km 초과 또는 제주↔육지 혼합 배정 자동 방지</li>
           <li><b>집근처 선호지역 우선:</b> ${state.teams.some(t => t.prefRegions?.length) ? state.teams.filter(t => t.prefRegions?.length).map(t => `${esc(t.name)}[${esc(t.prefRegions.join(','))}]`).join(' / ') : '미지정 (전국 균등 배정)'}</li>
@@ -2206,6 +2338,8 @@ function openSettings(tabIdx) {
   document.getElementById('cComplexSameTeam').checked = state.concepts.cComplexSameTeam !== false;
   document.getElementById('c3Cluster').checked = state.concepts.c3Cluster;
   document.getElementById('c4RegionRelay').checked = state.concepts.c4RegionRelay !== false;
+  document.getElementById('jejuEnabled').checked = !!(curSeason().jejuWeek?.enabled);
+  document.getElementById('jejuDate').value = curSeason().jejuWeek?.date || '';
 
   renderTeamConfig();
   document.getElementById('cfgBlockedDates').value = state.blockedDates.join(',');
@@ -2316,6 +2450,7 @@ function runAutoScheduleFromUI() {
   pushUndo();
   curSeason().startDate = document.getElementById('cfgStartDate').value;
   curSeason().endDate = document.getElementById('cfgEndDate').value;
+  curSeason().jejuWeek = { enabled: document.getElementById('jejuEnabled').checked, date: document.getElementById('jejuDate').value };
   state.concepts = {
     cLockConfirmed: document.getElementById('cLockConfirmed').checked,
     c0MetroFirst: document.getElementById('c0MetroFirst').checked,
@@ -2340,6 +2475,7 @@ function renderTeamConfig() {
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
         <input type="text" value="${esc(t.name)}" style="width:96px;font-weight:700;" onchange="state.teams[${idx}].name=this.value" />
         <span>가중치</span><input type="number" value="${t.weight}" style="width:56px" onchange="state.teams[${idx}].weight=Number(this.value)||100" />%
+        <label style="min-width:auto;font-weight:700;color:#3730a3;margin-left:4px;" title="A·B·C조 서포트 및 내근 병행: 수도권·선호지역 위주 배정, 단독 지방출장 억제"><input type="checkbox" ${t.isSupport?'checked':''} onchange="state.teams[${idx}].isSupport=this.checked" />🛡️ 서포트(내근병행)</label>
         <span style="margin-left:4px;">불가요일:</span>
         ${[1,2,3,4,5].map(d=>`<label style="min-width:auto;font-weight:500;"><input type="checkbox" ${t.offDays.includes(d)?'checked':''} onchange="toggleTeamOff(${idx},${d},this.checked)" />${days[d]}</label>`).join('')}
         ${state.teams.length > 1 ? `<button class="danger" style="margin-left:auto;padding:3px 7px;" onclick="deleteTeam(${idx})">삭제</button>` : ''}
