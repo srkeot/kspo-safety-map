@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v9.3 화수목·용역2일)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v9.4 동일조전담·편성원칙)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -181,6 +181,17 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 .tag-only{background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;}
 .fac-pill.out-only{background:#f8fafc;border-style:dashed;opacity:.82;}
 
+
+.tag-set{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
+.algo-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:8px;}
+.algo-step{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12px;}
+.algo-step .st-num{display:inline-block;background:var(--primary);color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;margin-bottom:4px;}
+.algo-step h4{font-size:13px;font-weight:800;margin-bottom:4px;color:#0f172a;}
+.algo-step ul{margin-left:15px;color:#334155;font-size:11.5px;}
+.algo-step li{margin-bottom:2px;}
+.pill-on{display:inline-block;background:#dcfce7;color:#166534;font-weight:700;font-size:10px;padding:1px 6px;border-radius:99px;margin-left:4px;}
+.pill-off{display:inline-block;background:#f1f5f9;color:#64748b;font-weight:700;font-size:10px;padding:1px 6px;border-radius:99px;margin-left:4px;}
+
 </style>
 </head>
 <body>
@@ -199,7 +210,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v9.3 화수목·용역2일</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v9.4 동일조전담·편성원칙</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -238,6 +249,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
       <div class="toolbar-group">
         <input id="calSearch" type="text" placeholder="🔍 시설명·지역 검색 하이라이트..." style="width:200px" oninput="renderCalendar()" />
         <button id="viewModeBtn" onclick="toggleCalMode()">📋 시설명 보기</button>
+        <button style="background:#f0fdf4;border-color:#86efac;color:#166534;" onclick="openPrinciplesModal()">📖 편성원칙 보기</button>
         <button class="accent" onclick="openSettings(3)">🤝 용역 설정</button>
         <button onclick="openSettings(1)">⚡ 자동배치 / 컨셉</button>
       </div>
@@ -249,6 +261,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
       <span><i class="dot dot-완료"></i> 완료</span>
       <span><span class="tag-mini tag-out">용역</span> 체시법 확인 투입</span>
       <span><span class="tag-mini tag-pref">선호</span> 집근처 우선배정</span>
+      <span><span class="tag-mini tag-set">세트</span> 반경 150m 복합시설 동일조 전담</span>
     </div>
     <div id="moveBanner" style="display:none;background:#eff6ff;border:2px solid #2563eb;color:#1e3a8a;padding:8px 12px;border-radius:8px;margin-bottom:8px;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
       <span id="moveBannerTxt"></span>
@@ -301,6 +314,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 
   <!-- 3. ANALYTICS -->
   <section id="panel-ana" class="panel">
+    <div class="card" id="anaPrinciplesCard"></div>
     <div class="grid-4" id="anaCards"></div>
     <div class="grid-2">
       <div class="card">
@@ -412,7 +426,8 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
           <label><input type="checkbox" id="c1Fri" checked /> <b>[금요일 내근 1원칙]</b> 금요일은 사무실 복귀 및 보고서 작성</label>
           <label style="color:#0369a1;font-weight:700;"><input type="checkbox" id="c1MonSoft" checked /> <b>[월요일 내근(화·수·목 점검) + 막판 자동확장]:</b> 기본 화·수·목 3일만 현장점검하되, 목표 마감일까지 못 끝날 경우 마지막 주간들부터 필요한 만큼만 월·화·수·목으로 자동 확장</label>
           <label style="color:#047857;font-weight:700;"><input type="checkbox" id="c4RegionRelay" checked /> <b>[권역 동시 집중 투입] 전 조 합동 릴레이:</b> 지방 출장 시 부산·경남, 호남, 강원 등 같은 권역을 모든 조가 같은 주간에 집중 소화 후 다음 권역 이동</label>
-          <label><input type="checkbox" id="c3Cluster" checked /> <b>[GPS 최단거리 & 복합시설 묶음]:</b> 반경 150m 복합시설을 세트로 묶고, 권역 내 실제 GPS 최단거리 순으로 연속 배치</label>
+          <label style="color:#92400e;font-weight:700;"><input type="checkbox" id="cComplexSameTeam" checked /> <b>[복합시설 동일 조 전담 배치] 반경 150m 세트 묶음:</b> 같은 부지·건물(체육관+수영장 등)은 절대 다른 조로 찢지 않고 한 개 조가 전담(합산 1.0일 이하 당일 일괄, 초과 시 연속일 배정 · 태블릿 업로드 일원화)</label>
+          <label><input type="checkbox" id="c3Cluster" checked /> <b>[GPS 최단거리 동선 최적화]:</b> 권역 내에서 가나다순 대신 실제 위·경도 최단거리(최근접 이웃) 순으로 연속 배치</label>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
           <button class="primary" onclick="runAutoScheduleFromUI()">✨ 현재 설정으로 자동배치 실행</button>
@@ -541,6 +556,18 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
   </div>
 </div>
 
+
+<!-- PRINCIPLES & ALGORITHM MODAL -->
+<div class="modal-bg" id="principlesModal">
+  <div class="modal" style="max-width:860px;">
+    <div class="modal-hdr">
+      <h3>📖 2027 취약체육시설 점검일정 편성원칙 및 배치 알고리즘</h3>
+      <button onclick="closeModal('principlesModal')">✕ 닫기</button>
+    </div>
+    <div class="modal-body" id="principlesModalBody"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -573,6 +600,23 @@ const FIREBASE_CONFIG = {
 };
 let fbDb = null, fbRef = null, fbConnected = false, fbApplyingRemote = false, fbSaveTimer = null;
 const HOLIDAYS_2027 = ['2027-01-01','2027-02-08','2027-02-09','2027-03-01','2027-05-05','2027-05-13','2027-06-06','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-04','2027-10-11','2027-12-25'];
+
+// Precompute 150m complex facility set IDs for UI display
+const COMPLEX_SET_SIZE = (() => {
+  const map = {};
+  const R = 6371;
+  const dist = (a, b) => {
+    const dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+    const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  };
+  RAW_FACILITIES.forEach(f => {
+    let cnt = 0;
+    RAW_FACILITIES.forEach(o => { if (dist(f, o) <= 0.15) cnt++; });
+    map[f.id] = cnt;
+  });
+  return map;
+})();
 
 const ALL_REGION_OPTIONS = (() => {
   const sidos = [...new Set(RAW_FACILITIES.map(f => f.sido))].sort((a,b)=>a.localeCompare(b,'ko'));
@@ -625,7 +669,7 @@ function defaultState() {
   return {
     season: '27상',
     rules: { thXL:30000, thL:10000, thM:1500, proMin1:true, simple033:true, stadium2:true },
-    concepts: { cLockConfirmed:true, c0MetroFirst:true, c1Fri:true, c1MonSoft:true, c3Cluster:true, c4RegionRelay:true },
+    concepts: { cLockConfirmed:true, c0MetroFirst:true, c1Fri:true, c1MonSoft:true, cComplexSameTeam:true, c3Cluster:true, c4RegionRelay:true },
     teams: [
       { id:'A', name:'취약 A조', weight:100, offDays:[], prefRegions:[] },
       { id:'B', name:'취약 B조', weight:100, offDays:[], prefRegions:[] },
@@ -660,6 +704,7 @@ function loadState() {
       if (typeof state.concepts.c4RegionRelay === 'undefined') state.concepts.c4RegionRelay = true;
       if (typeof state.concepts.cLockConfirmed === 'undefined') state.concepts.cLockConfirmed = true;
       if (typeof state.concepts.c1MonSoft === 'undefined') state.concepts.c1MonSoft = true;
+      if (typeof state.concepts.cComplexSameTeam === 'undefined') state.concepts.cComplexSameTeam = true;
       if (!state.snapshots) state.snapshots = [];
       Object.keys(state.seasons).forEach(k => {
         if (!state.seasons[k].outsource) state.seasons[k].outsource = defaultSeasonData(k).outsource;
@@ -917,42 +962,77 @@ function getOutsourceTeams(outCfg) {
   return arr;
 }
 
-// GPS Nearest-Neighbor & 150m Complex Grouping helper
-function sortByGpsClusters(list) {
+// GPS Nearest-Neighbor & Atomic 150m Complex Bundle Builder (v9.4)
+function buildOrderedBundles(list, useMetro, useRelay, useGps, useComplexSameTeam) {
   if (!list.length) return [];
-  // Group facilities within 150m into atomic clusters
-  const used = new Set();
-  const clusters = [];
-  for (const f of list) {
-    if (used.has(f.id)) continue;
-    const grp = [f];
-    used.add(f.id);
-    for (const o of list) {
-      if (!used.has(o.id) && haversine(f.lat, f.lng, o.lat, o.lng) <= 0.15) {
-        grp.push(o);
-        used.add(o.id);
+  const buckets = new Map();
+  list.forEach(f => {
+    const k = `${useMetro ? f.metroRank : 0}_${useRelay ? f.regRank : 0}`;
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k).push(f);
+  });
+  const keys = [...buckets.keys()].sort();
+  const orderedBundles = [];
+
+  keys.forEach(k => {
+    const items = buckets.get(k);
+    let clusters = [];
+
+    if (useComplexSameTeam) {
+      // Connected components within 150m so every same-site complex stays in 1 atomic bundle
+      const used = new Set();
+      for (const f of items) {
+        if (used.has(f.id)) continue;
+        const grp = [f];
+        used.add(f.id);
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const o of items) {
+            if (used.has(o.id)) continue;
+            if (grp.some(g => haversine(g.lat, g.lng, o.lat, o.lng) <= 0.15)) {
+              grp.push(o);
+              used.add(o.id);
+              changed = true;
+            }
+          }
+        }
+        grp.sort((a,b) => b.days - a.days || a.id - b.id);
+        clusters.push({
+          lat: f.lat, lng: f.lng,
+          sido: f.sido, sigungu: f.sigungu,
+          items: grp,
+          totalDays: +grp.reduce((s,x) => s + x.days, 0).toFixed(2)
+        });
       }
+    } else {
+      items.forEach(f => {
+        clusters.push({ lat: f.lat, lng: f.lng, sido: f.sido, sigungu: f.sigungu, items: [f], totalDays: f.days });
+      });
     }
-    clusters.push({ lat: f.lat, lng: f.lng, items: grp });
-  }
-  // Greedy nearest-neighbor ordering starting from northernmost/westernmost cluster
-  clusters.sort((a,b) => (b.lat - a.lat) || (a.lng - b.lng));
-  const ordered = [];
-  let cur = clusters.shift();
-  ordered.push(...cur.items);
-  while (clusters.length) {
-    let bestIdx = 0, bestD = Infinity;
-    for (let i = 0; i < clusters.length; i++) {
-      const d = haversine(cur.lat, cur.lng, clusters[i].lat, clusters[i].lng);
-      if (d < bestD) { bestD = d; bestIdx = i; }
+
+    if (useGps) {
+      clusters.sort((a,b) => (b.lat - a.lat) || (a.lng - b.lng));
+      let cur = clusters.shift();
+      orderedBundles.push(cur);
+      while (clusters.length) {
+        let bestIdx = 0, bestD = Infinity;
+        for (let i = 0; i < clusters.length; i++) {
+          const d = haversine(cur.lat, cur.lng, clusters[i].lat, clusters[i].lng);
+          if (d < bestD) { bestD = d; bestIdx = i; }
+        }
+        cur = clusters.splice(bestIdx, 1)[0];
+        orderedBundles.push(cur);
+      }
+    } else {
+      clusters.sort((a,b) => a.sido.localeCompare(b.sido,'ko') || a.sigungu.localeCompare(b.sigungu,'ko') || (b.totalDays - a.totalDays));
+      orderedBundles.push(...clusters);
     }
-    cur = clusters.splice(bestIdx, 1)[0];
-    ordered.push(...cur.items);
-  }
-  return ordered;
+  });
+  return orderedBundles;
 }
 
-// 3-PHASE SMART SCHEDULER (v9.2: Lock Confirmed + GPS Routing + No Concept 2)
+// 3-PHASE SMART SCHEDULER (v9.4: Atomic Complex Same-Team + Lock Confirmed + Tue-Thu Soft Mon + GPS Routing)
 function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
   const sd = state.seasons[seasonKey];
   const outCfg = customOutCfg || sd.outsource;
@@ -960,6 +1040,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
   const outTeams = outCfg.enabled ? getOutsourceTeams(outCfg) : [];
   const sandwichSet = getSandwichBlockedSet();
   const lockConfirmed = concepts.cLockConfirmed !== false;
+  const useComplex = concepts.cComplexSameTeam !== false;
 
   const assigns = {};
   const load = {};
@@ -1012,83 +1093,126 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       };
     });
 
-  let selfList = allMapped.filter(f => !f.isOut);
-  let outList = allMapped.filter(f => f.isOut);
-
-  // Order selfList by MetroFirst -> RegionRelay -> GPS Nearest-Neighbor within each block
-  const orderList = (arr, useMetro, useRelay, useGps) => {
-    const buckets = new Map();
-    arr.forEach(f => {
-      const k = `${useMetro ? f.metroRank : 0}_${useRelay ? f.regRank : 0}`;
-      if (!buckets.has(k)) buckets.set(k, []);
-      buckets.get(k).push(f);
-    });
-    const keys = [...buckets.keys()].sort();
-    const res = [];
-    keys.forEach(k => {
-      const items = buckets.get(k);
-      if (useGps) res.push(...sortByGpsClusters(items));
-      else {
-        items.sort((a,b) => a.sido.localeCompare(b.sido,'ko') || a.sigungu.localeCompare(b.sigungu,'ko') || (b.days - a.days));
-        res.push(...items);
-      }
-    });
-    return res;
-  };
-
-  selfList = orderList(selfList, concepts.c0MetroFirst, concepts.c4RegionRelay, concepts.c3Cluster);
-  outList = orderList(outList, true, true, true);
+  const selfBundles = buildOrderedBundles(allMapped.filter(f => !f.isOut), concepts.c0MetroFirst, concepts.c4RegionRelay, concepts.c3Cluster, useComplex);
+  const outBundles = buildOrderedBundles(allMapped.filter(f => f.isOut), true, true, true, useComplex);
 
   const allCandDates = [];
   let cur = startDateStr;
-  for (let i = 0; i < 270; i++) {
+  for (let i = 0; i < 290; i++) {
     const dow = getDow(cur);
     if (dow >= 1 && dow <= 5 && !state.blockedDates.includes(cur) && !sandwichSet.has(cur)) allCandDates.push(cur);
     cur = addDays(cur, 1);
   }
 
-  // Helper to run placement with a given set of allowed Mondays
+  // Helper to place an atomic bundle on ONE single team
+  function placeBundleOnTeam(bundle, team, availDates, pAssigns, pLoad, pTotal, isOutPhase, isMonBlocked, outBlockStart, outBlockEnd, xlCounterRef) {
+    const items = bundle.items;
+    const totalDays = bundle.totalDays;
+
+    // Helper: check if a 2.0-day item can sit on (d, d+1)
+    const canPlace2Day = (d, tmpLoad) => {
+      const d2 = addDays(d, 1);
+      if (isDateBlockedForTeam(d, team, concepts, sandwichSet) || isMonBlocked(d)) return false;
+      if (isDateBlockedForTeam(d2, team, concepts, sandwichSet) || isMonBlocked(d2)) return false;
+      if (!isOutPhase && outBlockEnd && d2 >= outBlockStart && d2 <= outBlockEnd) return false;
+      return (tmpLoad[d] || 0) === 0 && (tmpLoad[d2] || 0) === 0;
+    };
+
+    // Case 1: Single-day atomic fit (all items <= 1.05 total, no 2.0-day item)
+    if (totalDays <= 1.05 && !items.some(x => x.days >= 2.0)) {
+      for (const d of availDates) {
+        if (isDateBlockedForTeam(d, team, concepts, sandwichSet) || isMonBlocked(d)) continue;
+        const u = pLoad[team.id][d] || 0;
+        if (u + totalDays <= 1.05) {
+          items.forEach(f => {
+            pAssigns[f.id] = { teamId: team.id, date: d, isOutsource: isOutPhase };
+          });
+          pLoad[team.id][d] = +(u + totalDays).toFixed(2);
+          pTotal[team.id] += totalDays;
+          return d;
+        }
+      }
+      return '';
+    }
+
+    // Case 2: Multi-day complex bundle (or contains a 2.0-day item) -> keep ALL items on this SAME TEAM starting from earliest clean anchor day
+    // Try to pack items sequentially on consecutive available dates for this team
+    const teamDates = availDates.filter(d => !isDateBlockedForTeam(d, team, concepts, sandwichSet) && !isMonBlocked(d));
+    for (let startIdx = 0; startIdx < teamDates.length; startIdx++) {
+      const tmpLoad = { ...(pLoad[team.id] || {}) };
+      const placedMap = [];
+      let ptr = startIdx;
+      let ok = true;
+      let maxD = '';
+
+      for (const f of items) {
+        let itemPlaced = false;
+        while (ptr < teamDates.length) {
+          const d = teamDates[ptr];
+          if (f.days >= 2.0) {
+            if (canPlace2Day(d, tmpLoad)) {
+              const d2 = addDays(d, 1);
+              tmpLoad[d] = 1; tmpLoad[d2] = 1;
+              placedMap.push({ f, date: d, endDate: d2 });
+              if (d2 > maxD) maxD = d2;
+              ptr++;
+              itemPlaced = true;
+              break;
+            }
+            ptr++;
+          } else {
+            const u = tmpLoad[d] || 0;
+            if (u + f.days <= 1.05) {
+              tmpLoad[d] = +(u + f.days).toFixed(2);
+              placedMap.push({ f, date: d, endDate: d });
+              if (d > maxD) maxD = d;
+              itemPlaced = true;
+              break;
+            }
+            ptr++;
+          }
+        }
+        if (!itemPlaced) { ok = false; break; }
+      }
+
+      if (ok) {
+        // Commit all items of this bundle to this team
+        placedMap.forEach(({ f, date }) => {
+          const sDay = (isOutPhase && f.isXL2)
+            ? (outCfg.staffJoinDefault === 'alt' ? ((xlCounterRef.val++ % 2) + 1) : Number(outCfg.staffJoinDefault || 1))
+            : 0;
+          pAssigns[f.id] = { teamId: team.id, date, isOutsource: isOutPhase, ...(sDay ? { staffDay: sDay } : {}) };
+        });
+        pLoad[team.id] = tmpLoad;
+        pTotal[team.id] += totalDays;
+        return maxD;
+      }
+    }
+    return '';
+  }
+
   function runPass(allowedMondaysSet) {
     const pAssigns = JSON.parse(JSON.stringify(assigns));
     const pLoad = JSON.parse(JSON.stringify(load));
     const pTotal = JSON.parse(JSON.stringify(teamTotal));
     let pLast = lastDate;
     let pOutEnd = outEndDate;
+    const xlCounterRef = { val: 0 };
 
     const isMonBlocked = (d) => concepts.c1MonSoft && getDow(d) === 1 && !allowedMondaysSet.has(d);
 
     // PHASE 2: Outsource window
-    if (outCfg.enabled && outList.length > 0) {
+    if (outCfg.enabled && outBundles.length > 0) {
       const outDates = allCandDates.filter(d => d >= outCfg.startDate && !isMonBlocked(d));
-      let xlIdx = 0;
-      for (const f of outList) {
+      for (const b of outBundles) {
         const sortedOut = [...outTeams].sort((a,b) => pTotal[a.id] - pTotal[b.id]);
-        let placed = false;
-        for (const d of outDates) {
-          for (const t of sortedOut) {
-            if (isDateBlockedForTeam(d, t, concepts, sandwichSet)) continue;
-            const u1 = pLoad[t.id][d] || 0;
-            if (f.days >= 2.0) {
-              const d2 = addDays(d, 1);
-              if (isDateBlockedForTeam(d2, t, concepts, sandwichSet) || isMonBlocked(d2)) continue;
-              if (u1 === 0 && (pLoad[t.id][d2] || 0) === 0) {
-                const sDay = f.isXL2 ? (outCfg.staffJoinDefault === 'alt' ? ((xlIdx++ % 2) + 1) : Number(outCfg.staffJoinDefault || 1)) : 0;
-                pAssigns[f.id] = { teamId: t.id, date: d, isOutsource: true, staffDay: sDay };
-                pLoad[t.id][d] = 1; pLoad[t.id][d2] = 1; pTotal[t.id] += 2;
-                if (d2 > pOutEnd) pOutEnd = d2;
-                if (d2 > pLast) pLast = d2;
-                placed = true; break;
-              }
-            } else if (u1 + f.days <= 1.05) {
-              pAssigns[f.id] = { teamId: t.id, date: d, isOutsource: true };
-              pLoad[t.id][d] = +(u1 + f.days).toFixed(2);
-              pTotal[t.id] += f.days;
-              if (d > pOutEnd) pOutEnd = d;
-              if (d > pLast) pLast = d;
-              placed = true; break;
-            }
+        for (const t of sortedOut) {
+          const endD = placeBundleOnTeam(b, t, outDates, pAssigns, pLoad, pTotal, true, isMonBlocked, '', '', xlCounterRef);
+          if (endD) {
+            if (endD > pOutEnd) pOutEnd = endD;
+            if (endD > pLast) pLast = endD;
+            break;
           }
-          if (placed) break;
         }
       }
     }
@@ -1100,46 +1224,28 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       return true;
     });
 
-    for (const f of selfList) {
+    for (const b of selfBundles) {
+      const rep = b.items[0];
       const minNorm = Math.min(...teams.map(t => pTotal[t.id] / (t.weight || 100)));
-      const sortedTeams = [...teams].sort((a, b) => {
+      const sortedTeams = [...teams].sort((a, bTeam) => {
         const nA = pTotal[a.id] / (a.weight || 100);
-        const nB = pTotal[b.id] / (b.weight || 100);
-        const prefA = matchesPref(f, a) && (nA - minNorm < 3.2) ? -0.35 : 0;
-        const prefB = matchesPref(f, b) && (nB - minNorm < 3.2) ? -0.35 : 0;
+        const nB = pTotal[bTeam.id] / (bTeam.weight || 100);
+        const prefA = matchesPref(rep, a) && (nA - minNorm < 3.2) ? -0.35 : 0;
+        const prefB = matchesPref(rep, bTeam) && (nB - minNorm < 3.2) ? -0.35 : 0;
         return (nA + prefA) - (nB + prefB);
       });
 
-      let placed = false;
-      for (const d of selfDates) {
-        for (const t of sortedTeams) {
-          if (isDateBlockedForTeam(d, t, concepts, sandwichSet)) continue;
-          const u1 = pLoad[t.id][d] || 0;
-          if (f.days >= 2.0) {
-            const d2 = addDays(d, 1);
-            if (isDateBlockedForTeam(d2, t, concepts, sandwichSet) || isMonBlocked(d2)) continue;
-            if (outCfg.enabled && pOutEnd && d2 >= outCfg.startDate && d2 <= pOutEnd) continue;
-            if (u1 === 0 && (pLoad[t.id][d2] || 0) === 0) {
-              pAssigns[f.id] = { teamId: t.id, date: d, isOutsource: false };
-              pLoad[t.id][d] = 1; pLoad[t.id][d2] = 1; pTotal[t.id] += 2;
-              if (d2 > pLast) pLast = d2;
-              placed = true; break;
-            }
-          } else if (u1 + f.days <= 1.05) {
-            pAssigns[f.id] = { teamId: t.id, date: d, isOutsource: false };
-            pLoad[t.id][d] = +(u1 + f.days).toFixed(2);
-            pTotal[t.id] += f.days;
-            if (d > pLast) pLast = d;
-            placed = true; break;
-          }
+      for (const t of sortedTeams) {
+        const endD = placeBundleOnTeam(b, t, selfDates, pAssigns, pLoad, pTotal, false, isMonBlocked, outCfg.startDate, pOutEnd, xlCounterRef);
+        if (endD) {
+          if (endD > pLast) pLast = endD;
+          break;
         }
-        if (placed) break;
       }
     }
     return { pAssigns, pLast, pOutEnd };
   }
 
-  // Try Tue-Thu first; if c1MonSoft is ON and pLast > sd.endDate, progressively unlock trailing Mondays before sd.endDate
   let allowedMons = new Set();
   let finalRun = runPass(allowedMons);
   if (concepts.c1MonSoft && finalRun.pLast > sd.endDate) {
@@ -1169,7 +1275,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
   });
 
   const totalOutCount = Object.values(assigns).filter(a => a.isOutsource).length;
-  return { assigns, lastDate, outEndDate, outCount: totalOutCount, lockedCount: lockedIds.size, overnights, count: Object.keys(assigns).length };
+  return { assigns, lastDate, outEndDate, outCount: totalOutCount, lockedCount: lockedIds.size, expandedMons: allowedMons.size, overnights, count: Object.keys(assigns).length };
 }
 
 function pushSnapshot(label) {
@@ -1405,6 +1511,7 @@ function renderCellPills(items, sd, q, team) {
       <i class="dot dot-${st}"></i>
       ${outBadge}
       ${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}
+      ${COMPLEX_SET_SIZE[f.id] > 1 ? '<span class="tag-mini tag-set" title="반경 150m 복합시설 동일조 전담 세트">세트</span>' : ''}
       <span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
     </div>`;
   }).join('');
@@ -1797,8 +1904,88 @@ function focusMapFac(fid) {
   openFacModal(fid);
 }
 
+
+function buildPrinciplesHTML() {
+  const sd = curSeason();
+  const c = state.concepts;
+  const out = sd.outsource;
+  const outCnt = RAW_FACILITIES.filter(f => isOutsourceTarget(f, out)).length;
+  const xl2Cnt = out.enabled && out.xl2Day ? RAW_FACILITIES.filter(f => isOutsourceTarget(f, out) && isOutsourceXL2Day(f, out)).length : 0;
+  const onOff = (b) => b ? '<span class="pill-on">적용 중</span>' : '<span class="pill-off">미적용</span>';
+  const sandLbl = state.sandwichMode === 'week' ? '공휴일 포함 주간 통째 제외' : (state.sandwichMode === 'bridge' ? '징검다리 평일 자동 회피' : '미사용');
+  const joinLbl = out.staffJoinDefault === '2' ? '2일차 참여' : (out.staffJoinDefault === 'alt' ? '1·2일차 교차' : '1일차 참여');
+
+  // Count how many Mondays actually got used in current schedule
+  const usedMons = new Set();
+  Object.values(sd.assignments).forEach(a => { if (getDow(a.date) === 1) usedMons.add(a.date); });
+
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+      <div>
+        <b style="font-size:14px;">📖 현재 적용된 일정 편성원칙 & 배치 알고리즘 (${state.season})</b>
+        <div style="font-size:11.5px;color:var(--muted);">아래 4단계 파이프라인 순서대로 350개소 점검일정이 자동 산출됩니다.</div>
+      </div>
+      <button onclick="openSettings(1)" style="font-size:11px;">⚙️ 편성원칙 수정</button>
+    </div>
+    <div class="algo-steps">
+      <div class="algo-step">
+        <span class="st-num">STEP 1 · 대상 분리 및 확정 보호</span>
+        <h4>확정 일정 잠금 & 용역 3단계 전환</h4>
+        <ul>
+          <li><b>확정 일정 보호:</b> 공문발송·완료 고정 ${onOff(c.cLockConfirmed !== false)}</li>
+          <li><b>점검 기간:</b> ${sd.startDate} ~ 목표 ${sd.endDate}</li>
+          <li><b>용역 합동:</b> ${out.enabled ? `<b>${out.startDate} ~ ${out.endDate || '-'}</b> (${out.teamCount}개조, ${outCnt}개소)` : '미사용'}
+            ${out.enabled ? `<br>↳ 용역 기간 중 기존 취약조 자체점검 자동 일시정지 → 종료 다음 영업일 자동 복귀` : ''}
+          </li>
+          ${out.enabled && out.xl2Day ? `<li><b>초대형 용역 2일제:</b> ${(out.xl2DayTh||30000).toLocaleString()}㎡↑ (${xl2Cnt}개소) 용역사 2일(시설/소방), 직원 1일 체시법 참여(기본: ${joinLbl})</li>` : ''}
+        </ul>
+      </div>
+      <div class="algo-step">
+        <span class="st-num">STEP 2 · 근무·회피 요일 규칙</span>
+        <h4>금요일 1원칙 · 화수목 기본 · 연휴 회피</h4>
+        <ul>
+          <li><b>금요일 내근 1원칙:</b> 금요일 사무실 복귀 ${onOff(c.c1Fri)}</li>
+          <li><b>월요일 내근(화·수·목 기본):</b> ${onOff(c.c1MonSoft !== false)}
+            ${c.c1MonSoft !== false ? `<br>↳ 마감일 초과 시 마지막 주간부터 월요일 자동확장 (현재 월요일 투입: <b>${usedMons.size}일</b>)` : ''}
+          </li>
+          <li><b>공휴일·불가일:</b> ${state.blockedDates.length}일 등록</li>
+          <li><b>샌드위치 연휴 회피:</b> <b>${sandLbl}</b></li>
+        </ul>
+      </div>
+      <div class="algo-step">
+        <span class="st-num">STEP 3 · 동일 조 전담 & 동선 최적화</span>
+        <h4>복합시설 세트 전담 · 수도권→권역 릴레이</h4>
+        <ul>
+          <li><b>복합시설 동일 조 전담(150m):</b> ${onOff(c.cComplexSameTeam !== false)}
+            <br>↳ 같은 건물·부지(체육관+수영장 등)는 태블릿 업로드·수검 대응 일원화를 위해 <b>1개 조 전담</b> (1.0일↓ 당일 일괄 / 초과 시 연속일)
+          </li>
+          <li><b>초반 수도권 우선:</b> 서울 → 경기·인천 선소화 ${onOff(c.c0MetroFirst)}</li>
+          <li><b>권역 동시 집중 투입:</b> 충청→강원→대경→부울경→호남→제주 전 조 합동 릴레이 ${onOff(c.c4RegionRelay !== false)}</li>
+          <li><b>GPS 최단거리 동선:</b> 권역 내 위·경도 최근접 이웃 순 ${onOff(c.c3Cluster)}</li>
+        </ul>
+      </div>
+      <div class="algo-step">
+        <span class="st-num">STEP 4 · 조별 형평성 & 선호지역</span>
+        <h4>가중치 균등 배분 · 집근처 우선</h4>
+        <ul>
+          <li><b>취약조 편성:</b> ${state.teams.map(t => `${esc(t.name)}(${t.weight}%)`).join(', ')}</li>
+          <li><b>집근처 선호지역 우선:</b> ${state.teams.some(t => t.prefRegions?.length) ? state.teams.filter(t => t.prefRegions?.length).map(t => `${esc(t.name)}[${esc(t.prefRegions.join(','))}]`).join(' / ') : '미지정 (전국 균등 배정)'}</li>
+          <li><b>공수 산정 기준:</b> 2.0일(≥${(state.rules.thXL||30000).toLocaleString()}㎡), 1.0일(≥${(state.rules.thL||10000).toLocaleString()}㎡), 0.5일(≥${(state.rules.thM||1500).toLocaleString()}㎡), 미만 0.33일</li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
+
+function openPrinciplesModal() {
+  document.getElementById('principlesModalBody').innerHTML = buildPrinciplesHTML();
+  openModal('principlesModal');
+}
+
 // ANALYTICS
 function renderAnalytics() {
+  const pCard = document.getElementById("anaPrinciplesCard");
+  if (pCard) pCard.innerHTML = buildPrinciplesHTML();
   const sd = curSeason();
   const out = sd.outsource;
   let selfCnt = 0, outCnt = 0, selfEff = 0, outEff = 0;
@@ -1990,6 +2177,7 @@ function openSettings(tabIdx) {
   document.getElementById('c1Fri').checked = state.concepts.c1Fri;
   document.getElementById('c1MonSoft').checked = state.concepts.c1MonSoft !== false;
   document.getElementById('cLockConfirmed').checked = state.concepts.cLockConfirmed !== false;
+  document.getElementById('cComplexSameTeam').checked = state.concepts.cComplexSameTeam !== false;
   document.getElementById('c3Cluster').checked = state.concepts.c3Cluster;
   document.getElementById('c4RegionRelay').checked = state.concepts.c4RegionRelay !== false;
 
@@ -2063,6 +2251,7 @@ function compareConcept2() {
     c0MetroFirst: document.getElementById('c0MetroFirst').checked,
     c1Fri: document.getElementById('c1Fri').checked,
     c1MonSoft: document.getElementById('c1MonSoft').checked,
+    cComplexSameTeam: document.getElementById('cComplexSameTeam').checked,
     c3Cluster: document.getElementById('c3Cluster').checked,
     c4RegionRelay: document.getElementById('c4RegionRelay').checked
   };
@@ -2106,6 +2295,7 @@ function runAutoScheduleFromUI() {
     c0MetroFirst: document.getElementById('c0MetroFirst').checked,
     c1Fri: document.getElementById('c1Fri').checked,
     c1MonSoft: document.getElementById('c1MonSoft').checked,
+    cComplexSameTeam: document.getElementById('cComplexSameTeam').checked,
     c3Cluster: document.getElementById('c3Cluster').checked,
     c4RegionRelay: document.getElementById('c4RegionRelay').checked
   };
