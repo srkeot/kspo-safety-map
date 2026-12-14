@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v8.0)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v9.0)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -32,7 +32,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:v
 .topbar{position:sticky;top:0;z-index:40;background:#0f172a;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.15);}
 .brand{display:flex;align-items:center;gap:10px;}
 .brand h1{font-size:15px;font-weight:800;letter-spacing:-.3px;}
-.brand .badge{background:#2563eb;font-size:11px;padding:2px 7px;border-radius:99px;font-weight:700;}
+.brand .badge{background:#7c3aed;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:700;}
 .top-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
 .top-controls select,.top-controls input{background:#1e293b;color:#fff;border-color:#334155;}
 .top-controls button{background:#1e293b;color:#e2e8f0;border-color:#334155;}
@@ -44,11 +44,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:v
 /* Tabs */
 .navtabs{background:#fff;border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
 .tabs-left{display:flex;gap:4px;overflow-x:auto;}
-.tab-btn{border:none;border-bottom:3px solid transparent;border-radius:0;padding:11px 14px;font-size:13px;font-weight:700;color:var(--muted);background:transparent;}
+.tab-btn{border:none;border-bottom:3px solid transparent;border-radius:0;padding:11px 14px;font-size:13px;font-weight:700;color:var(--muted);background:transparent;white-space:nowrap;}
 .tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);}
-.kpi-strip{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted);padding:6px 0;}
+.kpi-strip{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);padding:6px 0;flex-wrap:wrap;}
 .kpi-strip b{color:var(--text);}
 .warn-pill{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px;}
+.out-pill{background:#f3e8ff;color:#6d28d9;border:1px solid #d8b4fe;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px;}
 
 /* Container */
 .main{padding:14px 16px;max-width:1700px;margin:0 auto;}
@@ -68,12 +69,17 @@ input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:v
 table.cal{width:100%;border-collapse:collapse;min-width:980px;table-layout:fixed;}
 table.cal th{background:#f8fafc;border:1px solid var(--border);padding:7px 6px;font-size:12px;font-weight:700;color:#334155;text-align:center;}
 table.cal td{border:1px solid var(--border);vertical-align:top;padding:5px;min-height:82px;background:#fff;}
-table.cal td.team-col{width:118px;background:#f8fafc;font-weight:700;text-align:center;vertical-align:middle;}
+table.cal td.team-col{width:124px;background:#f8fafc;font-weight:700;text-align:center;vertical-align:middle;}
 table.cal td.nat-row{background:#fefce8;}
+table.cal td.out-row{background:#faf5ff;}
+table.cal td.out-col{background:#f3e8ff !important;color:#5b21b6;}
 table.cal td.blocked-cell{background:#f1f5f9;color:#94a3b8;text-align:center;vertical-align:middle;font-size:11px;}
+table.cal td.sandwich-cell{background:#fff7ed;color:#c2410c;text-align:center;vertical-align:middle;font-size:11px;}
+table.cal td.paused-cell{background:#f5f3ff;color:#7c3aed;text-align:center;vertical-align:middle;font-size:11px;font-weight:600;}
 table.cal td.fri-cell{background:#fafafa;}
 table.cal td.drag-over{background:#dbeafe !important;outline:2px dashed var(--primary);}
-.week-hdr td{background:#e2e8f0 !important;font-weight:800;font-size:11px;color:#1e293b;padding:4px 8px !important;text-align:left !important;}
+.week-hdr td{background:#e2e8f0 !important;font-weight:800;font-size:11px;color:#1e293b;padding:5px 8px !important;text-align:left !important;}
+.week-hdr.out-wk td{background:#ede9fe !important;color:#4c1d95 !important;}
 .cell-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:10px;color:var(--muted);}
 .day-sum{font-weight:700;padding:1px 5px;border-radius:4px;background:#f1f5f9;color:#334155;}
 .day-sum.over{background:#fee2e2;color:#b91c1c;}
@@ -87,6 +93,7 @@ table.cal td.drag-over{background:#dbeafe !important;outline:2px dashed var(--pr
 .fac-pill:hover{border-color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,.08);}
 .fac-pill.two-d1{background:#eff6ff;border-color:#60a5fa;border-right:3px solid #2563eb;}
 .fac-pill.two-d2{background:#eff6ff;border-color:#60a5fa;border-left:3px solid #2563eb;}
+.fac-pill.is-out{background:#f5f3ff;border-color:#c4b5fd;}
 .fac-pill.hl-match{background:#fef08a !important;border-color:#ca8a04 !important;box-shadow:0 0 0 2px #facc15;}
 .fac-pill.done{opacity:.65;text-decoration:line-through;}
 .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;display:inline-block;}
@@ -96,22 +103,28 @@ table.cal td.drag-over{background:#dbeafe !important;outline:2px dashed var(--pr
 .dot-완료{background:#10b981;}
 .reg-badge{display:inline-block;padding:3px 7px;border-radius:5px;background:#eef2ff;color:#3730a3;font-weight:700;font-size:11px;margin-bottom:3px;}
 .nat-pill{background:#fef9c3;border:1px solid #fde047;color:#854d0e;padding:3px 6px;border-radius:5px;font-size:11px;font-weight:700;margin-bottom:3px;}
+.tag-mini{font-size:9px;padding:1px 4px;border-radius:3px;font-weight:700;flex-shrink:0;}
+.tag-out{background:#ede9fe;color:#6d28d9;}
+.tag-pref{background:#dcfce7;color:#15803d;}
 
 /* Unassigned Tray */
 .tray{display:flex;flex-wrap:wrap;gap:5px;max-height:110px;overflow-y:auto;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;margin-top:8px;}
 
 /* Map */
-.map-layout{display:grid;grid-template-columns:1fr 340px;gap:12px;}
+.map-layout{display:grid;grid-template-columns:1fr 350px;gap:12px;}
 @media(max-width:960px){.map-layout{grid-template-columns:1fr;}}
 #mapBox{height:580px;border-radius:var(--radius);border:1px solid var(--border);position:relative;overflow:hidden;}
-.chip-bar{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;}
+.chip-bar{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;align-items:center;}
 .chip{padding:4px 9px;border-radius:99px;font-size:11px;font-weight:700;border:1px solid var(--border);background:#fff;color:var(--muted);}
 .chip.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+.chip.cat-active{background:#0f172a;color:#fff;border-color:#0f172a;}
+.chip.out-active{background:#7c3aed;color:#fff;border-color:#7c3aed;}
 .map-banner{background:#fefce8;border:1px solid #fde047;color:#854d0e;padding:8px 12px;border-radius:8px;margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;}
 .map-banner.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;}
 .fac-list-side{height:580px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);background:#fff;padding:8px;}
 .side-item{padding:8px;border-bottom:1px solid #f1f5f9;cursor:pointer;border-radius:6px;}
 .side-item:hover{background:#f8fafc;}
+.legend-bar{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--muted);margin-bottom:8px;align-items:center;background:#fff;padding:6px 10px;border-radius:8px;border:1px solid var(--border);}
 
 /* Analytics */
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
@@ -119,7 +132,7 @@ table.cal td.drag-over{background:#dbeafe !important;outline:2px dashed var(--pr
 @media(max-width:800px){.grid-2,.grid-4{grid-template-columns:1fr;}}
 .stat-box{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:12px;}
 .stat-box .lbl{font-size:11px;color:var(--muted);font-weight:700;}
-.stat-box .val{font-size:22px;font-weight:800;margin-top:4px;}
+.stat-box .val{font-size:20px;font-weight:800;margin-top:4px;}
 table.tbl{width:100%;border-collapse:collapse;font-size:12px;}
 table.tbl th,table.tbl td{border-bottom:1px solid var(--border);padding:8px 6px;text-align:center;}
 table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
@@ -129,17 +142,19 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 /* Modal */
 .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100;display:none;align-items:center;justify-content:center;padding:14px;}
 .modal-bg.open{display:flex;}
-.modal{background:#fff;border-radius:12px;width:100%;max-width:780px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 40px rgba(0,0,0,.25);}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:820px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 40px rgba(0,0,0,.25);}
 .modal-hdr{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff;z-index:5;}
 .modal-body{padding:16px;}
-.modal-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;}
-.mtab{border:none;border-bottom:2px solid transparent;border-radius:0;padding:8px 12px;font-weight:700;color:var(--muted);}
+.modal-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;overflow-x:auto;}
+.mtab{border:none;border-bottom:2px solid transparent;border-radius:0;padding:8px 11px;font-weight:700;color:var(--muted);white-space:nowrap;}
 .mtab.active{color:var(--primary);border-bottom-color:var(--primary);}
 .form-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;}
-.form-row label{font-weight:700;min-width:110px;font-size:12px;}
+.form-row label{font-weight:700;min-width:115px;font-size:12px;}
 .ab-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
 @media(max-width:640px){.ab-grid{grid-template-columns:1fr;}}
 .ab-card{border:1px solid var(--border);border-radius:8px;padding:12px;background:#f8fafc;}
+.pref-chip{display:inline-flex;align-items:center;gap:4px;background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 7px;border-radius:99px;font-size:11px;font-weight:700;}
+.pref-chip button{border:none;background:transparent;padding:0 2px;color:#166534;font-weight:800;font-size:11px;}
 
 /* Mobile Field View */
 .mob-wrap{max-width:520px;margin:0 auto;}
@@ -154,7 +169,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v8.0 실전배포</span>
+    <span class="badge">v9.0 용역·선호지역·샌드위치</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -192,7 +207,8 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
       <div class="toolbar-group">
         <input id="calSearch" type="text" placeholder="🔍 시설명·지역 검색 하이라이트..." style="width:200px" oninput="renderCalendar()" />
         <button id="viewModeBtn" onclick="toggleCalMode()">📋 시설명 보기</button>
-        <button onclick="openSettings(1)">⚡ 자동배치 / A·B 비교</button>
+        <button class="accent" onclick="openSettings(3)">🤝 용역 설정</button>
+        <button onclick="openSettings(1)">⚡ 자동배치 / 컨셉</button>
       </div>
     </div>
     <div style="font-size:11px;color:var(--muted);margin-bottom:6px;display:flex;gap:12px;flex-wrap:wrap;">
@@ -200,7 +216,8 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
       <span><i class="dot dot-협의중"></i> 협의중</span>
       <span><i class="dot dot-공문발송"></i> 공문발송(이동 시 경고)</span>
       <span><i class="dot dot-완료"></i> 완료</span>
-      <span>💡 시설 클릭: 공수보정·인수인계·대체추천 | 드래그: 날짜/조 이동 | 2.0일 시설은 연속 2칸 점유</span>
+      <span><span class="tag-mini tag-out">용역</span> 체시법 확인 투입</span>
+      <span><span class="tag-mini tag-pref">선호</span> 집근처 우선배정</span>
     </div>
     <div class="cal-wrap" id="calWrap"></div>
     <div class="card" style="margin-top:10px;">
@@ -215,18 +232,32 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
   <!-- 2. MAP -->
   <section id="panel-map" class="panel">
     <div id="mapBanner" class="map-banner">지도 엔진 초기화 중...</div>
-    <div class="toolbar">
+    <div class="card" style="padding:10px 12px;margin-bottom:8px;">
       <div class="chip-bar" id="sidoChips"></div>
-      <div class="toolbar-group">
-        <select id="mapFilterTeam" onchange="renderMapMarkers()"><option value="ALL">전체 조</option></select>
-        <select id="mapFilterStatus" onchange="renderMapMarkers()">
-          <option value="ALL">전체 상태</option>
-          <option value="초안">초안</option><option value="협의중">협의중</option>
-          <option value="공문발송">공문발송</option><option value="완료">완료</option>
-        </select>
-        <input id="mapSearch" type="text" placeholder="🔍 지도 시설 검색" oninput="renderMapMarkers()" style="width:150px" />
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
+        <div class="chip-bar" style="margin:0;">
+          <span style="font-size:11px;font-weight:800;color:var(--muted);margin-right:2px;">구분:</span>
+          <span id="catChips" style="display:inline-flex;gap:4px;flex-wrap:wrap;"></span>
+          <span style="font-size:11px;font-weight:800;color:var(--muted);margin:0 2px 0 8px;">점검유형:</span>
+          <span id="outChips" style="display:inline-flex;gap:4px;flex-wrap:wrap;"></span>
+        </div>
+        <div class="toolbar-group">
+          <select id="mapColorMode" onchange="renderMapMarkers()" title="마커 색상 기준">
+            <option value="status">🎨 색상: 진행상태별</option>
+            <option value="cat">🎨 색상: 구분별 (프로/재지정/추천/신규)</option>
+            <option value="out">🎨 색상: 자체 vs 용역</option>
+          </select>
+          <select id="mapFilterTeam" onchange="renderMapMarkers()"><option value="ALL">전체 조</option></select>
+          <select id="mapFilterStatus" onchange="renderMapMarkers()">
+            <option value="ALL">전체 상태</option>
+            <option value="초안">초안</option><option value="협의중">협의중</option>
+            <option value="공문발송">공문발송</option><option value="완료">완료</option>
+          </select>
+          <input id="mapSearch" type="text" placeholder="🔍 지도 시설 검색" oninput="renderMapMarkers()" style="width:140px" />
+        </div>
       </div>
     </div>
+    <div class="legend-bar" id="mapLegend"></div>
     <div class="map-layout">
       <div id="mapBox"></div>
       <div class="fac-list-side" id="mapSideList"></div>
@@ -238,7 +269,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
     <div class="grid-4" id="anaCards"></div>
     <div class="grid-2">
       <div class="card">
-        <h3 style="margin-bottom:10px;font-size:14px;">👥 조별 출장·지방숙박 형평성</h3>
+        <h3 style="margin-bottom:10px;font-size:14px;">👥 자체점검 조별 출장·숙박·선호지역 형평성</h3>
         <table class="tbl" id="teamFairTable"></table>
       </div>
       <div class="card">
@@ -246,6 +277,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
         <div id="monthlyLoadChart"></div>
       </div>
     </div>
+    <div class="card" id="outAnaCard"></div>
     <div class="card">
       <h3 style="margin-bottom:10px;font-size:14px;">🗺️ 광역지자체(시도)별 배정 및 완료 현황</h3>
       <div id="sidoProgressGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;"></div>
@@ -285,19 +317,20 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <div class="modal-bg" id="settingsModal">
   <div class="modal">
     <div class="modal-hdr">
-      <h3>⚙️ 초안 생성 · 공수 기준 · 조 편성 설정</h3>
+      <h3>⚙️ 초안 생성 · 공수 · 조 편성 · 용역 설정</h3>
       <button onclick="closeModal('settingsModal')">✕ 닫기</button>
     </div>
     <div class="modal-body">
       <div class="modal-tabs">
-        <button class="mtab active" onclick="switchSetTab(0,this)">1. ⚖️ 공수 기준 설정</button>
-        <button class="mtab" onclick="switchSetTab(1,this)">2. ⚡ 일정 컨셉 · 시작일 · A/B 비교</button>
-        <button class="mtab" onclick="switchSetTab(2,this)">3. 👥 조 편성 · 불가일 · 국가조</button>
+        <button class="mtab active" onclick="switchSetTab(0,this)">1. ⚖️ 공수 기준</button>
+        <button class="mtab" onclick="switchSetTab(1,this)">2. ⚡ 일정 컨셉 · 수도권 우선</button>
+        <button class="mtab" onclick="switchSetTab(2,this)">3. 👥 조 편성 · 선호지역 · 샌드위치</button>
+        <button class="mtab" onclick="switchSetTab(3,this)">4. 🤝 용역(외부합동) 설정</button>
       </div>
 
       <!-- Set Tab 0: Effort Rules -->
       <div id="setTab0">
-        <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">연면적(㎡) 기준을 직접 입력하면 350개소 분포와 총 공수가 실시간 계산됩니다.</p>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">자체점검 연면적(㎡) 기준을 입력하면 350개소 공수가 실시간 계산됩니다. (용역 대상 시설은 4번 탭의 체시법 공수가 우선 적용됩니다.)</p>
         <div class="form-row">
           <label>초대형 (2.0일) ≥</label>
           <input id="thXL" type="number" step="1000" oninput="previewEffort()" style="width:110px" /> ㎡
@@ -311,15 +344,14 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
           <input id="thM" type="number" step="500" oninput="previewEffort()" style="width:110px" /> ㎡ (미만은 소형 0.33일)
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0;background:#f8fafc;padding:10px;border-radius:8px;">
-          <label><input type="checkbox" id="optProMin1" onchange="previewEffort()" /> 프로스포츠 시설은 최소 1.0일 이상 적용</label>
+          <label><input type="checkbox" id="optProMin1" onchange="previewEffort()" /> 프로스포츠 시설은 최소 1.0일 이상 적용 (자체점검 시)</label>
           <label><input type="checkbox" id="optSimple033" onchange="previewEffort()" /> 간이종목(게이트볼·국궁·테니스 등)은 0.33일 적용</label>
           <label><input type="checkbox" id="optStadium2" onchange="previewEffort()" /> 월드컵경기장·대형 야구장은 초대형(2.0일) 적용</label>
-          <label style="color:#7c3aed;font-weight:700;"><input type="checkbox" id="optOutsourceXL" onchange="previewEffort()" /> 초대형 시설 일괄 일부용역(체시법 단독 0.5일) 전환</label>
           <label><input type="checkbox" id="optKeepManual" checked /> 현장에서 수동 보정한 시설의 공수는 유지</label>
         </div>
         <div id="effortPreview" class="card" style="background:#eff6ff;border-color:#bfdbfe;"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button class="ok" onclick="applyEffortRules(false)">✅ 350개소 공수 일괄 적용</button>
+          <button class="ok" onclick="applyEffortRules(false)">✅ 공수 기준만 저장</button>
           <button class="primary" onclick="applyEffortRules(true)">✨ 공수 적용 + 일정 자동재배치</button>
         </div>
       </div>
@@ -333,6 +365,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
           <input id="cfgEndDate" type="date" />
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0;background:#f8fafc;padding:12px;border-radius:8px;">
+          <label style="color:#1d4ed8;font-weight:700;"><input type="checkbox" id="c0MetroFirst" checked /> <b>[초반 수도권 우선] 서울 → 경기·인천 우선 소화:</b> 점검 초창기에 서울 및 인근 수도권 시설을 먼저 쳐낸 뒤 지방 출장으로 전환</label>
           <label><input type="checkbox" id="c1Fri" checked /> <b>[컨셉 1] 금요일 내근 원칙:</b> 월~목 현장점검, 금요일은 사무실 복귀/보고서 작성</label>
           <label><input type="checkbox" id="c2Season" checked /> <b>[컨셉 2] 프로시즌·동절기 회피:</b> 동계 실내프로(KBL·KOVO) 후반 배치, 하계 실외(KBO·K리그) 조기 배치, 2월 혹한기 실외종목 회피</label>
           <label><input type="checkbox" id="c3Cluster" checked /> <b>[컨셉 3] 권역·거점 도시 묶음:</b> 시도·시군구 인접 시설을 동일 주/조에 연속 배치하여 이동거리 최소화</label>
@@ -344,26 +377,79 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
         <div id="abResult"></div>
       </div>
 
-      <!-- Set Tab 2: Teams & National -->
+      <!-- Set Tab 2: Teams, Preferred Regions, Sandwich Holidays & National -->
       <div id="setTab2" style="display:none;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <b>취약점검 조 편성 (유동적 증감)</b>
+          <b>취약점검 조 편성 & 조별 선호 지역 (집 근처 우선 배정)</b>
           <button class="primary" onclick="addTeam()">+ 취약조 추가</button>
         </div>
         <div id="teamConfigList"></div>
+
         <hr style="margin:14px 0;border:none;border-top:1px solid var(--border);" />
-        <div class="form-row">
-          <label>공휴일·전체불가일</label>
-          <input id="cfgBlockedDates" type="text" style="flex:1" placeholder="YYYY-MM-DD 쉼표 구분 (예: 2027-03-01,2027-05-05)" />
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <b>공휴일 · 전체불가일 · 🥪 샌드위치 연휴 회피</b>
+          <button onclick="load2027Holidays()">📅 2027 법정공휴일 불러오기</button>
         </div>
+        <div class="form-row">
+          <label>공휴일·불가일</label>
+          <input id="cfgBlockedDates" type="text" style="flex:1" placeholder="YYYY-MM-DD 쉼표 구분" oninput="previewSandwich()" />
+        </div>
+        <div class="form-row">
+          <label>🥪 샌드위치 회피</label>
+          <select id="cfgSandwichMode" onchange="previewSandwich()" style="flex:1">
+            <option value="none">미사용 (입력한 공휴일만 제외)</option>
+            <option value="bridge">징검다리 평일 자동 제외 (공휴일과 주말 사이 낀 월/금·평일 제외)</option>
+            <option value="week">공휴일 포함 주간(월~금) 통째로 제외</option>
+          </select>
+        </div>
+        <div id="sandwichPreview" style="font-size:11px;color:#c2410c;background:#fff7ed;padding:8px 10px;border-radius:7px;margin-bottom:10px;"></div>
+
         <hr style="margin:14px 0;border:none;border-top:1px solid var(--border);" />
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <b>국가조 일정 얹기 (자동배치 제외·잠금 행)</b>
           <button onclick="loadNationalSample()">📋 샘플 5건 불러오기</button>
         </div>
-        <textarea id="natInput" rows="4" style="width:100%" placeholder="YYYY-MM-DD, 시설명 (한 줄에 하나씩)"></textarea>
-        <div style="display:flex;justify-content:flex-end;margin-top:8px;gap:8px;">
-          <button class="ok" onclick="saveTeamAndNatConfig()">💾 조 편성 · 불가일 · 국가조 저장</button>
+        <textarea id="natInput" rows="3" style="width:100%" placeholder="YYYY-MM-DD, 시설명 (한 줄에 하나씩)"></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px;gap:8px;">
+          <button class="ok" onclick="saveTeamAndNatConfig(false)">💾 설정만 저장</button>
+          <button class="primary" onclick="saveTeamAndNatConfig(true)">✨ 저장 + 일정 자동재배치</button>
+        </div>
+      </div>
+
+      <!-- Set Tab 3: Outsourcing (용역 합동) -->
+      <div id="setTab3" style="display:none;">
+        <div style="background:#f5f3ff;border:1px solid #d8b4fe;padding:12px;border-radius:8px;margin-bottom:12px;font-size:12px;color:#4c1d95;">
+          <b>🤝 3단계 자동 전환 운영:</b> 용역 시작일이 되면 <b>기존 취약조 자체점검이 자동 일시정지</b>되고, 직원들이 용역조(6~8개조)에 1명씩 합류하여 체시법 확인을 진행합니다. 용역 물량이 끝나면 <b>다음 영업일부터 자동으로 기존 자체점검으로 복귀</b>합니다.
+        </div>
+        <div class="form-row">
+          <label>용역 합동 운영</label>
+          <label style="min-width:auto;font-weight:700;color:#6d28d9;"><input type="checkbox" id="outEnabled" onchange="previewOutsource()" /> 용역 기간 자동 전환 활성화</label>
+        </div>
+        <div class="form-row">
+          <label>용역 시작일</label>
+          <input id="outStartDate" type="date" onchange="previewOutsource()" />
+          <label style="min-width:95px;margin-left:10px;">용역 투입 조 수</label>
+          <select id="outTeamCount" onchange="previewOutsource()">
+            <option value="4">4개조</option><option value="5">5개조</option><option value="6">6개조</option>
+            <option value="7">7개조</option><option value="8" selected>8개조</option><option value="9">9개조</option><option value="10">10개조</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>체시법 확인 공수</label>
+          <select id="outEffort" onchange="previewOutsource()">
+            <option value="0.5">0.5일 (하루 2개소)</option>
+            <option value="1.0">1.0일 (하루 1개소)</option>
+          </select>
+        </div>
+        <div style="background:#f8fafc;padding:10px;border-radius:8px;margin:10px 0;display:flex;flex-direction:column;gap:7px;">
+          <b style="font-size:12px;">용역 대상 자동 추출 조건 (개별 시설 상세창에서 수동 추가/제외 가능)</b>
+          <label><input type="checkbox" id="outIncArea" onchange="previewOutsource()" checked /> 연면적 <input id="outAreaTh" type="number" step="5000" value="30000" style="width:90px" oninput="previewOutsource()" /> ㎡ 이상 시설 포함</label>
+          <label><input type="checkbox" id="outIncPro" onchange="previewOutsource()" checked /> 프로스포츠 시설(62개소) 전체 포함</label>
+        </div>
+        <div id="outPreviewBox" class="card" style="background:#faf5ff;border-color:#d8b4fe;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="ok" onclick="saveOutsourceConfig(false)">💾 용역 설정만 저장</button>
+          <button class="accent" onclick="saveOutsourceConfig(true)">✨ 용역 반영하여 350개소 자동재배치</button>
         </div>
       </div>
     </div>
@@ -372,7 +458,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 
 <!-- FACILITY DETAIL MODAL -->
 <div class="modal-bg" id="facModal">
-  <div class="modal" style="max-width:620px;">
+  <div class="modal" style="max-width:640px;">
     <div class="modal-hdr">
       <h3 id="fmTitle">시설 상세</h3>
       <button onclick="closeModal('facModal')">✕ 닫기</button>
@@ -406,14 +492,23 @@ const RAW_FACILITIES = [{"id": 1, "cat": "프로", "sport": "구기체육관", "
 const METRO_SIDO = new Set(['서울','인천','경기']);
 const SIMPLE_SPORTS = ['게이트볼','국궁','테니스','배드민턴','족구','그라운드골프','파크골프','씨름'];
 const OUTDOOR_SPORTS = ['육상','축구','야구','테니스','국궁','게이트볼','파크골프','양궁','하키','승마','사격'];
-const STORAGE_KEY = 'kspo_safety_v8_prod_v1';
+const STORAGE_KEY = 'kspo_safety_v9_prod_v1';
+const HOLIDAYS_2027 = ['2027-01-01','2027-02-08','2027-02-09','2027-03-01','2027-05-05','2027-05-13','2027-06-06','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-04','2027-10-11','2027-12-25'];
+
+const ALL_REGION_OPTIONS = (() => {
+  const sidos = [...new Set(RAW_FACILITIES.map(f => f.sido))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const pairs = [...new Set(RAW_FACILITIES.map(f => `${f.sido} ${f.sigungu}`))].sort((a,b)=>a.localeCompare(b,'ko'));
+  return [...pairs, ...sidos.map(s => `${s} 전체`)];
+})();
 
 let state = null;
 let undoStack = [];
 let currentMonth = '';
-let calViewMode = 'name'; // 'name' | 'region'
+let calViewMode = 'name';
 let selectedSido = '전체';
-let mapEngine = 'none'; // 'naver' | 'leaflet'
+let selectedCat = '전체';
+let selectedOutFilter = '전체';
+let mapEngine = 'none';
 let naverMap = null, leafletMap = null;
 let mapMarkers = [];
 let naverInfoWin = null;
@@ -424,11 +519,21 @@ function defaultSeasonData(season) {
   const isFirst = season.endsWith('상');
   const yr = '20' + season.slice(0,2);
   return {
-    startDate: isFirst ? `${yr}-02-02` : `${yr}-07-06`,
+    startDate: isFirst ? `${yr}-02-02` : `${yr}-07-05`,
     endDate: isFirst ? `${yr}-06-30` : `${yr}-11-30`,
-    assignments: {}, // facId -> { teamId, date }
+    outsource: {
+      enabled: true,
+      startDate: isFirst ? `${yr}-05-10` : `${yr}-10-11`,
+      teamCount: 8,
+      effort: 0.5,
+      incArea: true,
+      areaTh: 30000,
+      incPro: true,
+      endDate: ''
+    },
+    assignments: {}, // facId -> { teamId, date, isOutsource?:bool }
     statuses: {},    // facId -> '초안'|'협의중'|'공문발송'|'완료'
-    national: [],    // [{date, name}]
+    national: [],
     logs: []
   };
 }
@@ -436,17 +541,19 @@ function defaultSeasonData(season) {
 function defaultState() {
   return {
     season: '27상',
-    rules: { thXL:30000, thL:10000, thM:1500, proMin1:true, simple033:true, stadium2:true, outsourceXL:false },
-    concepts: { c1Fri:true, c2Season:true, c3Cluster:true },
+    rules: { thXL:30000, thL:10000, thM:1500, proMin1:true, simple033:true, stadium2:true },
+    concepts: { c0MetroFirst:true, c1Fri:true, c2Season:true, c3Cluster:true },
     teams: [
-      { id:'A', name:'취약 A조', weight:100, offDays:[] },
-      { id:'B', name:'취약 B조', weight:100, offDays:[] },
-      { id:'C', name:'취약 C조', weight:100, offDays:[] },
-      { id:'D', name:'취약 D조', weight:60,  offDays:[2,3] } // 화(2),수(3) 불가
+      { id:'A', name:'취약 A조', weight:100, offDays:[], prefRegions:[] },
+      { id:'B', name:'취약 B조', weight:100, offDays:[], prefRegions:[] },
+      { id:'C', name:'취약 C조', weight:100, offDays:[], prefRegions:[] },
+      { id:'D', name:'취약 D조', weight:60,  offDays:[2,3], prefRegions:[] }
     ],
-    blockedDates: ['2027-02-08','2027-02-09','2027-02-10','2027-03-01','2027-05-05','2027-05-13','2027-06-06'],
-    masterEffort: {}, // facId -> { days, manual:true, outsourced:bool } (4회차 승계)
-    masterNotes: {},  // facId -> string (4회차 승계)
+    blockedDates: [...HOLIDAYS_2027],
+    sandwichMode: 'bridge', // 'none' | 'bridge' | 'week'
+    masterEffort: {},
+    masterNotes: {},
+    outOverrides: {}, // facId -> 'force_out' | 'force_self'
     seasons: {
       '27상': defaultSeasonData('27상'),
       '27하': defaultSeasonData('27하'),
@@ -461,62 +568,85 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       state = JSON.parse(raw);
+      // Ensure new fields exist
+      state.teams.forEach(t => { if (!t.prefRegions) t.prefRegions = []; });
+      if (!state.sandwichMode) state.sandwichMode = 'bridge';
+      if (!state.outOverrides) state.outOverrides = {};
+      if (typeof state.concepts.c0MetroFirst === 'undefined') state.concepts.c0MetroFirst = true;
+      Object.keys(state.seasons).forEach(k => {
+        if (!state.seasons[k].outsource) state.seasons[k].outsource = defaultSeasonData(k).outsource;
+      });
       return;
     }
   } catch(e){}
+
   state = defaultState();
-  recalcAllEffort(false);
+  // Migrate notes/manual effort from v8 if exists
+  try {
+    const v8 = JSON.parse(localStorage.getItem('kspo_safety_v8_prod_v1') || 'null');
+    if (v8) {
+      if (v8.masterNotes) state.masterNotes = v8.masterNotes;
+      if (v8.masterEffort) state.masterEffort = v8.masterEffort;
+    }
+  } catch(e){}
+
+  recalcAllEffort(true);
   autoSchedule(state.season, state.concepts);
   saveState();
 }
 
-function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
-}
-
+function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){} }
 function pushUndo() {
   undoStack.push(JSON.stringify(state));
   if (undoStack.length > 30) undoStack.shift();
   document.getElementById('undoBtn').disabled = undoStack.length === 0;
 }
-
 function undo() {
   if (!undoStack.length) return;
   state = JSON.parse(undoStack.pop());
   document.getElementById('undoBtn').disabled = undoStack.length === 0;
-  saveState();
-  renderAll();
-  toast('↩ 이전 상태로 되돌렸습니다.');
+  saveState(); renderAll(); toast('↩ 이전 상태로 되돌렸습니다.');
 }
-
 function curSeason() { return state.seasons[state.season]; }
+
+// Outsource target check
+function isOutsourceTarget(f, outCfg) {
+  const cfg = outCfg || curSeason().outsource;
+  if (!cfg || !cfg.enabled) return false;
+  const ov = state.outOverrides[f.id];
+  if (ov === 'force_out') return true;
+  if (ov === 'force_self') return false;
+  if (cfg.incPro && f.cat === '프로') return true;
+  if (cfg.incArea && f.area >= (cfg.areaTh || 30000)) return true;
+  return false;
+}
 
 function calcBaseEffort(f, r) {
   let d = 0.33;
   if (f.area >= r.thXL) d = 2.0;
   else if (f.area >= r.thL) d = 1.0;
   else if (f.area >= r.thM) d = 0.5;
-  else d = 0.33;
-
   if (r.stadium2 && (f.name.includes('월드컵') || (f.sport.includes('야구') && f.area >= 15000))) d = 2.0;
   if (r.proMin1 && f.cat === '프로' && d < 1.0) d = 1.0;
   if (r.simple033 && SIMPLE_SPORTS.some(k => f.sport.includes(k)) && f.cat !== '프로') d = 0.33;
-  if (r.outsourceXL && d >= 2.0) d = 0.5;
   return d;
 }
 
-function getEffort(facId) {
-  const m = state.masterEffort[facId];
-  if (m && typeof m.days === 'number') return m.days;
+function getEffort(facId, forOutsource) {
   const f = RAW_FACILITIES.find(x => x.id === facId);
+  const outCfg = curSeason().outsource;
+  const isOut = (typeof forOutsource === 'boolean') ? forOutsource : (f ? isOutsourceTarget(f, outCfg) : false);
+  const m = state.masterEffort[facId];
+  if (m && m.manual && typeof m.days === 'number') return m.days;
+  if (isOut && outCfg && outCfg.enabled) return Number(outCfg.effort) || 0.5;
+  if (m && typeof m.days === 'number') return m.days;
   return f ? calcBaseEffort(f, state.rules) : 0.5;
 }
 
 function recalcAllEffort(keepManual) {
   RAW_FACILITIES.forEach(f => {
     if (keepManual && state.masterEffort[f.id]?.manual) return;
-    const d = calcBaseEffort(f, state.rules);
-    state.masterEffort[f.id] = { days: d, manual: false, outsourced: (state.rules.outsourceXL && d === 0.5 && f.area >= state.rules.thXL) };
+    state.masterEffort[f.id] = { days: calcBaseEffort(f, state.rules), manual: false };
   });
 }
 
@@ -528,44 +658,109 @@ function addLog(action, detail) {
   if (curSeason().logs.length > 300) curSeason().logs.pop();
 }
 
-// Date utilities
+// Date & Sandwich Holiday utilities
 function parseDate(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
 function fmtDate(dt){ return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`; }
 function addDays(s, n){ const dt=parseDate(s); dt.setDate(dt.getDate()+n); return fmtDate(dt); }
 function getDow(s){ return parseDate(s).getDay(); } // 0 Sun..6 Sat
-function nextWorkday(s) {
-  let d = addDays(s, 1);
-  while (getDow(d) === 0 || getDow(d) === 6) d = addDays(d, 1);
-  return d;
+
+function getSandwichBlockedSet(blockedArr, mode) {
+  const bSet = new Set(blockedArr || state.blockedDates);
+  const sMode = mode || state.sandwichMode || 'none';
+  const extra = new Set();
+  if (sMode === 'none') return extra;
+
+  const isOff = (d) => { const w = getDow(d); return w === 0 || w === 6 || bSet.has(d); };
+
+  if (sMode === 'week') {
+    bSet.forEach(d => {
+      const w = getDow(d);
+      if (w >= 1 && w <= 5) {
+        const mon = addDays(d, 1 - w);
+        for (let i = 0; i < 5; i++) {
+          const day = addDays(mon, i);
+          if (!bSet.has(day)) extra.add(day);
+        }
+      }
+    });
+  } else if (sMode === 'bridge') {
+    bSet.forEach(d => {
+      const w = getDow(d);
+      if (w >= 1 && w <= 5) {
+        // Check day before and day after: if a weekday is sandwiched between two off-days (holiday/weekend), block it
+        const prev1 = addDays(d, -1);
+        const next1 = addDays(d, 1);
+        if (getDow(prev1) >= 1 && getDow(prev1) <= 5 && !bSet.has(prev1) && isOff(addDays(prev1, -1))) extra.add(prev1);
+        if (getDow(next1) >= 1 && getDow(next1) <= 5 && !bSet.has(next1) && isOff(addDays(next1, 1))) extra.add(next1);
+      }
+    });
+  }
+  return extra;
 }
 
-function isDateBlockedForTeam(dateStr, team, concepts) {
+function getBlockReason(dateStr, team, concepts, sandwichSet) {
   const dow = getDow(dateStr);
-  if (dow === 0 || dow === 6) return true;
-  if (concepts.c1Fri && dow === 5) return true;
-  if (state.blockedDates.includes(dateStr)) return true;
-  if (team.offDays.includes(dow)) return true;
-  return false;
+  if (dow === 0 || dow === 6) return '주말';
+  if (state.blockedDates.includes(dateStr)) return '공휴일/불가';
+  const sSet = sandwichSet || getSandwichBlockedSet();
+  if (sSet.has(dateStr)) return '🥪 샌드위치 회피';
+  if (concepts.c1Fri && dow === 5) return '금요일 내근';
+  if (team && team.offDays && team.offDays.includes(dow)) return '조 불가요일';
+  return '';
 }
 
-// Smart Scheduler (also used for A/B simulation)
-function simulateSchedule(seasonKey, concepts, startDateStr) {
+function isDateBlockedForTeam(dateStr, team, concepts, sandwichSet) {
+  return !!getBlockReason(dateStr, team, concepts, sandwichSet);
+}
+
+// Preferred region matching
+function matchesPref(f, team) {
+  if (!team.prefRegions || !team.prefRegions.length) return false;
+  const full = `${f.sido} ${f.sigungu}`;
+  const sidoAll = `${f.sido} 전체`;
+  return team.prefRegions.includes(full) || team.prefRegions.includes(sidoAll);
+}
+
+function getOutsourceTeams(outCfg) {
+  const cnt = Number(outCfg?.teamCount) || 8;
+  const arr = [];
+  for (let i = 1; i <= cnt; i++) arr.push({ id: `O${i}`, name: `용역 ${i}조`, weight: 100, offDays: [], prefRegions: [], isOut: true });
+  return arr;
+}
+
+// 3-PHASE SMART SCHEDULER
+function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
+  const sd = state.seasons[seasonKey];
+  const outCfg = customOutCfg || sd.outsource;
   const teams = state.teams;
+  const outTeams = outCfg.enabled ? getOutsourceTeams(outCfg) : [];
+  const sandwichSet = getSandwichBlockedSet();
+
   const assigns = {};
-  const load = {}; // teamId -> dateStr -> usedDays
+  const load = {};
   const teamTotal = {};
   teams.forEach(t => { load[t.id] = {}; teamTotal[t.id] = 0; });
+  outTeams.forEach(t => { load[t.id] = {}; teamTotal[t.id] = 0; });
 
-  // Order facilities
-  let list = RAW_FACILITIES.map(f => ({
-    ...f,
-    days: getEffort(f.id),
-    isOutdoor: OUTDOOR_SPORTS.some(k => f.sport.includes(k)),
-    isWinterPro: (f.league.includes('KBL') || f.league.includes('KOVO') || f.league.includes('WKBL')),
-    isSummerPro: (f.league.includes('KBO') || f.league.includes('K리그'))
-  }));
+  const allMapped = RAW_FACILITIES.map(f => {
+    const isOut = isOutsourceTarget(f, outCfg);
+    return {
+      ...f,
+      isOut,
+      days: getEffort(f.id, isOut),
+      isOutdoor: OUTDOOR_SPORTS.some(k => f.sport.includes(k)),
+      isWinterPro: (f.league.includes('KBL') || f.league.includes('KOVO') || f.league.includes('WKBL')),
+      isSummerPro: (f.league.includes('KBO') || f.league.includes('K리그')),
+      metroRank: f.sido === '서울' ? 0 : (METRO_SIDO.has(f.sido) ? 1 : 2)
+    };
+  });
 
-  list.sort((a, b) => {
+  const selfList = allMapped.filter(f => !f.isOut);
+  const outList = allMapped.filter(f => f.isOut);
+
+  // Sort self-inspection facilities
+  selfList.sort((a, b) => {
+    if (concepts.c0MetroFirst && a.metroRank !== b.metroRank) return a.metroRank - b.metroRank;
     if (concepts.c2Season) {
       const pA = a.isSummerPro ? 0 : (a.isWinterPro ? 2 : (a.isOutdoor ? 1.5 : 1));
       const pB = b.isSummerPro ? 0 : (b.isWinterPro ? 2 : (b.isOutdoor ? 1.5 : 1));
@@ -578,54 +773,103 @@ function simulateSchedule(seasonKey, concepts, startDateStr) {
     return b.days - a.days;
   });
 
-  // Generate candidate dates (up to 240 days from start)
+  // Sort outsource facilities by region cluster
+  outList.sort((a, b) => {
+    if (a.metroRank !== b.metroRank) return a.metroRank - b.metroRank;
+    if (a.sido !== b.sido) return a.sido.localeCompare(b.sido, 'ko');
+    if (a.sigungu !== b.sigungu) return a.sigungu.localeCompare(b.sigungu, 'ko');
+    return b.days - a.days;
+  });
+
+  // Build candidate date list (270 days)
   const candDates = [];
   let cur = startDateStr;
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 270; i++) {
     const dow = getDow(cur);
-    if (dow >= 1 && dow <= 5 && !state.blockedDates.includes(cur)) candDates.push(cur);
+    if (dow >= 1 && dow <= 5 && !state.blockedDates.includes(cur) && !sandwichSet.has(cur)) candDates.push(cur);
     cur = addDays(cur, 1);
   }
 
   let proConflicts = 0, coldOutdoor = 0;
   let lastDate = startDateStr;
+  let outEndDate = '';
 
-  for (const f of list) {
-    // Pick team with lowest weighted load
-    const sortedTeams = [...teams].sort((a,b) => (teamTotal[a.id]/(a.weight||100)) - (teamTotal[b.id]/(b.weight||100)));
+  // PHASE 2 FIRST (calculate exact Outsource window so Phase 1 & 3 wrap cleanly around it!)
+  if (outCfg.enabled && outList.length > 0) {
+    const outDates = candDates.filter(d => d >= outCfg.startDate);
+    for (const f of outList) {
+      const sortedOut = [...outTeams].sort((a,b) => teamTotal[a.id] - teamTotal[b.id]);
+      let placed = false;
+      for (const d of outDates) {
+        for (const t of sortedOut) {
+          if (isDateBlockedForTeam(d, t, concepts, sandwichSet)) continue;
+          const u1 = load[t.id][d] || 0;
+          if (f.days >= 2.0) {
+            const d2 = addDays(d, 1);
+            if (isDateBlockedForTeam(d2, t, concepts, sandwichSet)) continue;
+            if (u1 === 0 && (load[t.id][d2] || 0) === 0) {
+              assigns[f.id] = { teamId: t.id, date: d, isOutsource: true };
+              load[t.id][d] = 1; load[t.id][d2] = 1; teamTotal[t.id] += 2;
+              if (d2 > outEndDate) outEndDate = d2;
+              if (d2 > lastDate) lastDate = d2;
+              placed = true; break;
+            }
+          } else if (u1 + f.days <= 1.05) {
+            assigns[f.id] = { teamId: t.id, date: d, isOutsource: true };
+            load[t.id][d] = +(u1 + f.days).toFixed(2);
+            teamTotal[t.id] += f.days;
+            if (d > outEndDate) outEndDate = d;
+            if (d > lastDate) lastDate = d;
+            placed = true; break;
+          }
+        }
+        if (placed) break;
+      }
+    }
+  }
+
+  // PHASE 1 & 3: Self-inspection dates (exclude [outStartDate .. outEndDate] when outsource is active!)
+  const selfDates = candDates.filter(d => {
+    if (outCfg.enabled && outEndDate && d >= outCfg.startDate && d <= outEndDate) return false;
+    return true;
+  });
+
+  for (const f of selfList) {
+    // Score teams: lowest weighted load, with strong bonus for preferred region match
+    const minNorm = Math.min(...teams.map(t => teamTotal[t.id] / (t.weight || 100)));
+    const sortedTeams = [...teams].sort((a, b) => {
+      const nA = teamTotal[a.id] / (a.weight || 100);
+      const nB = teamTotal[b.id] / (b.weight || 100);
+      const prefA = matchesPref(f, a) && (nA - minNorm < 0.08 * 40) ? -0.35 : 0; // strong priority if reasonably balanced
+      const prefB = matchesPref(f, b) && (nB - minNorm < 0.08 * 40) ? -0.35 : 0;
+      return (nA + prefA) - (nB + prefB);
+    });
+
     let placed = false;
-
-    for (const d of candDates) {
+    for (const d of selfDates) {
       const m = parseInt(d.slice(5,7), 10);
       if (concepts.c2Season && f.isOutdoor && m === 2) continue;
       if (concepts.c2Season && f.isWinterPro && m <= 3) continue;
 
       for (const t of sortedTeams) {
-        if (isDateBlockedForTeam(d, t, concepts)) continue;
-        const used1 = load[t.id][d] || 0;
-
+        if (isDateBlockedForTeam(d, t, concepts, sandwichSet)) continue;
+        const u1 = load[t.id][d] || 0;
         if (f.days >= 2.0) {
           const d2 = addDays(d, 1);
-          if (isDateBlockedForTeam(d2, t, concepts)) continue;
-          const used2 = load[t.id][d2] || 0;
-          if (used1 === 0 && used2 === 0) {
-            assigns[f.id] = { teamId: t.id, date: d };
-            load[t.id][d] = 1.0;
-            load[t.id][d2] = 1.0;
-            teamTotal[t.id] += 2.0;
+          if (isDateBlockedForTeam(d2, t, concepts, sandwichSet)) continue;
+          if (outCfg.enabled && outEndDate && d2 >= outCfg.startDate && d2 <= outEndDate) continue;
+          if (u1 === 0 && (load[t.id][d2] || 0) === 0) {
+            assigns[f.id] = { teamId: t.id, date: d, isOutsource: false };
+            load[t.id][d] = 1; load[t.id][d2] = 1; teamTotal[t.id] += 2;
             if (d2 > lastDate) lastDate = d2;
-            placed = true;
-            break;
+            placed = true; break;
           }
-        } else {
-          if (used1 + f.days <= 1.05) {
-            assigns[f.id] = { teamId: t.id, date: d };
-            load[t.id][d] = +(used1 + f.days).toFixed(2);
-            teamTotal[t.id] += f.days;
-            if (d > lastDate) lastDate = d;
-            placed = true;
-            break;
-          }
+        } else if (u1 + f.days <= 1.05) {
+          assigns[f.id] = { teamId: t.id, date: d, isOutsource: false };
+          load[t.id][d] = +(u1 + f.days).toFixed(2);
+          teamTotal[t.id] += f.days;
+          if (d > lastDate) lastDate = d;
+          placed = true; break;
         }
       }
       if (placed) break;
@@ -640,45 +884,43 @@ function simulateSchedule(seasonKey, concepts, startDateStr) {
 
   // Count provincial overnights
   let overnights = 0;
-  teams.forEach(t => {
-    const daysByDate = {};
+  [...teams, ...outTeams].forEach(t => {
+    const pd = {};
     Object.entries(assigns).forEach(([fid, a]) => {
       if (a.teamId !== t.id) return;
       const fac = RAW_FACILITIES.find(x => x.id === Number(fid));
       if (!fac || METRO_SIDO.has(fac.sido)) return;
-      daysByDate[a.date] = true;
-      if (getEffort(fac.id) >= 2.0) daysByDate[addDays(a.date,1)] = true;
+      pd[a.date] = true;
+      if (getEffort(fac.id, a.isOutsource) >= 2.0) pd[addDays(a.date,1)] = true;
     });
-    const dates = Object.keys(daysByDate).sort();
-    for (let i = 0; i < dates.length; i++) {
-      if (i + 1 < dates.length && addDays(dates[i], 1) === dates[i+1]) overnights++;
-    }
+    const ds = Object.keys(pd).sort();
+    for (let i = 0; i < ds.length - 1; i++) if (addDays(ds[i], 1) === ds[i+1]) overnights++;
   });
 
-  return { assigns, lastDate, proConflicts, coldOutdoor, overnights, count: Object.keys(assigns).length };
+  return { assigns, lastDate, outEndDate, outCount: outList.length, proConflicts, coldOutdoor, overnights, count: Object.keys(assigns).length };
 }
 
 function autoSchedule(seasonKey, concepts) {
   const sd = state.seasons[seasonKey];
   const res = simulateSchedule(seasonKey, concepts, sd.startDate);
   sd.assignments = res.assigns;
+  sd.outsource.endDate = res.outEndDate;
   RAW_FACILITIES.forEach(f => { if (!sd.statuses[f.id]) sd.statuses[f.id] = '초안'; });
-  addLog('자동배치', `${res.count}개소 배치 완료 (예상 마감 ${res.lastDate})`);
+  addLog('자동배치', `${res.count}개소 배치 (용역 ${res.outCount}개소 ${sd.outsource.enabled ? sd.outsource.startDate+'~'+res.outEndDate : '미사용'}, 예상마감 ${res.lastDate})`);
   currentMonth = sd.startDate.slice(0,7);
 }
 
-// Get occupied items for a team on a date (including day 2 of 2.0d facilities)
 function getCellItems(teamId, dateStr) {
   const assigns = curSeason().assignments;
   const items = [];
   for (const [fidStr, a] of Object.entries(assigns)) {
     if (a.teamId !== teamId) continue;
     const fid = Number(fidStr);
-    const eff = getEffort(fid);
+    const eff = getEffort(fid, a.isOutsource);
     if (a.date === dateStr) {
-      items.push({ fid, part: eff >= 2.0 ? 1 : 0, eff: eff >= 2.0 ? 1.0 : eff });
+      items.push({ fid, part: eff >= 2.0 ? 1 : 0, eff: eff >= 2.0 ? 1.0 : eff, isOut: !!a.isOutsource });
     } else if (eff >= 2.0 && addDays(a.date, 1) === dateStr) {
-      items.push({ fid, part: 2, eff: 1.0 });
+      items.push({ fid, part: 2, eff: 1.0, isOut: !!a.isOutsource });
     }
   }
   return items;
@@ -705,11 +947,13 @@ function renderKPI() {
   const dates = Object.values(sd.assignments).map(a => a.date).sort();
   const lastDate = dates.length ? dates[dates.length-1] : '-';
   const overrun = lastDate !== '-' && lastDate > sd.endDate;
+  const out = sd.outsource;
   document.getElementById('kpiStrip').innerHTML = `
     <span>배정 <b>${assigned}/350</b></span>
     <span>완료 <b>${done}</b></span>
     <span>시작 <b>${sd.startDate}</b></span>
     <span>예상마감 <b>${lastDate}</b></span>
+    ${out.enabled && out.endDate ? `<span class="out-pill">🤝 용역 ${out.startDate.slice(5)}~${out.endDate.slice(5)} (${out.teamCount}조)</span>` : ''}
     ${overrun ? `<span class="warn-pill">⚠️ 목표마감(${sd.endDate}) 초과</span>` : ''}
   `;
 }
@@ -727,15 +971,13 @@ function renderCalendar() {
   const firstDay = new Date(yr, mo - 1, 1);
   const lastDay = new Date(yr, mo, 0);
 
-  // Group Mon-Fri weeks
   const weeks = [];
   let cur = new Date(firstDay);
   while (cur.getDay() !== 1) cur.setDate(cur.getDate() - 1);
   while (cur <= lastDay) {
     const wk = [];
     for (let i = 0; i < 5; i++) {
-      const d = new Date(cur);
-      d.setDate(cur.getDate() + i);
+      const d = new Date(cur); d.setDate(cur.getDate() + i);
       wk.push(fmtDate(d));
     }
     if (wk.some(d => d.startsWith(currentMonth))) weeks.push(wk);
@@ -744,15 +986,17 @@ function renderCalendar() {
 
   const q = document.getElementById('calSearch').value.trim().toLowerCase();
   const sd = curSeason();
+  const out = sd.outsource;
+  const outTeams = out.enabled ? getOutsourceTeams(out) : [];
+  const sandwichSet = getSandwichBlockedSet();
 
-  let html = `<table class="cal"><thead><tr><th style="width:118px">점검조</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th></tr></thead><tbody>`;
+  let html = `<table class="cal"><thead><tr><th style="width:124px">점검조</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th></tr></thead><tbody>`;
 
   weeks.forEach((wk, wIdx) => {
-    html += `<tr class="week-hdr"><td colspan="6">${mo}월 ${wIdx+1}주차 (${wk[0].slice(5)} ~ ${wk[4].slice(5)})</td></tr>`;
+    const wkHasOut = out.enabled && out.endDate && wk.some(d => d >= out.startDate && d <= out.endDate);
+    html += `<tr class="week-hdr ${wkHasOut?'out-wk':''}"><td colspan="6">${mo}월 ${wIdx+1}주차 (${wk[0].slice(5)} ~ ${wk[4].slice(5)}) ${wkHasOut ? '— 🤝 용역 합동 집중 투입 주간 (자체점검 자동 일시정지)' : ''}</td></tr>`;
 
-    // Locked National Team row if any data in this week
-    const hasNat = sd.national.some(n => wk.includes(n.date));
-    if (hasNat || sd.national.length > 0) {
+    if (sd.national.length > 0) {
       html += `<tr><td class="team-col nat-row">🔒 국가조<div style="font-size:10px;color:#854d0e;font-weight:500;">(외부일정 얹기)</div></td>`;
       wk.forEach(d => {
         const items = sd.national.filter(n => n.date === d);
@@ -761,50 +1005,49 @@ function renderCalendar() {
       html += `</tr>`;
     }
 
-    // Vulnerable teams
-    state.teams.forEach(t => {
-      html += `<tr><td class="team-col">${esc(t.name)}<div style="font-size:10px;color:var(--muted);font-weight:500;">가중치 ${t.weight}%</div></td>`;
+    // Outsource teams (shown only during weeks overlapping outsource period or if any item assigned)
+    const activeOutInWeek = outTeams.filter(ot => wkHasOut || wk.some(d => getCellItems(ot.id, d).length > 0));
+    activeOutInWeek.forEach(ot => {
+      html += `<tr><td class="team-col out-col">🤝 ${esc(ot.name)}<div style="font-size:10px;font-weight:500;">체시법 확인</div></td>`;
       wk.forEach(d => {
-        const blocked = isDateBlockedForTeam(d, t, state.concepts);
+        const reason = getBlockReason(d, ot, state.concepts, sandwichSet);
+        const dow = getDow(d);
+        const items = getCellItems(ot.id, d);
+        const daySum = items.reduce((s,x)=>s+x.eff, 0);
+        if (reason && items.length === 0) {
+          html += `<td class="${reason.includes('샌드위치')?'sandwich-cell':'blocked-cell'}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${ot.id}','${d}',true)"><div>${d.slice(8)}일</div><div style="margin-top:4px;">${reason}</div></td>`;
+          return;
+        }
+        let inner = `<div class="cell-top"><span>${d.slice(5)}</span>${daySum>0?`<span class="day-sum ${daySum>1.05?'over':''}">${daySum.toFixed(2).replace(/\.00$/,'')}일</span>`:''}</div>`;
+        inner += renderCellPills(items, sd, q, ot);
+        html += `<td class="out-row ${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${ot.id}','${d}',true)">${inner}</td>`;
+      });
+      html += `</tr>`;
+    });
+
+    // Normal vulnerable teams
+    state.teams.forEach(t => {
+      const prefTxt = t.prefRegions?.length ? `<div style="font-size:9px;color:#15803d;margin-top:2px;">📍 ${esc(t.prefRegions.slice(0,2).join(', '))}${t.prefRegions.length>2?'…':''}</div>` : '';
+      html += `<tr><td class="team-col">${esc(t.name)}<div style="font-size:10px;color:var(--muted);font-weight:500;">가중치 ${t.weight}%</div>${prefTxt}</td>`;
+      wk.forEach(d => {
+        const reason = getBlockReason(d, t, state.concepts, sandwichSet);
         const dow = getDow(d);
         const items = getCellItems(t.id, d);
         const daySum = items.reduce((s,x)=>s+x.eff, 0);
+        const isPausedForOut = out.enabled && out.endDate && d >= out.startDate && d <= out.endDate;
 
-        if (blocked && items.length === 0) {
-          const reason = state.blockedDates.includes(d) ? '공휴일/불가' : (dow===5 && state.concepts.c1Fri ? '금요일 내근' : '조 불가요일');
-          html += `<td class="blocked-cell ${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${t.id}','${d}')"><div>${d.slice(8)}일</div><div style="margin-top:4px;">${reason}</div></td>`;
+        if (isPausedForOut && items.length === 0 && !reason) {
+          html += `<td class="paused-cell" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${t.id}','${d}',false)"><div>${d.slice(8)}일</div><div style="margin-top:4px;">🤝 용역 합동 투입</div></td>`;
+          return;
+        }
+        if (reason && items.length === 0) {
+          html += `<td class="${reason.includes('샌드위치')?'sandwich-cell':'blocked-cell'} ${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${t.id}','${d}',false)"><div>${d.slice(8)}일</div><div style="margin-top:4px;">${reason}</div></td>`;
           return;
         }
 
         let inner = `<div class="cell-top"><span>${d.slice(5)}</span>${daySum>0?`<span class="day-sum ${daySum>1.05?'over':''}">${daySum.toFixed(2).replace(/\.00$/,'')}일</span>`:''}</div>`;
-
-        if (calViewMode === 'region' && items.length > 0) {
-          const regs = {};
-          items.forEach(it => {
-            const f = RAW_FACILITIES.find(x=>x.id===it.fid);
-            const k = `${f.sido} ${f.sigungu}`;
-            regs[k] = (regs[k]||0) + 1;
-          });
-          inner += Object.entries(regs).map(([k,c])=>`<div class="reg-badge">${esc(k)} (${c})</div>`).join('');
-        } else {
-          items.forEach(it => {
-            const f = RAW_FACILITIES.find(x=>x.id===it.fid);
-            const st = sd.statuses[f.id] || '초안';
-            const match = q && (f.name.toLowerCase().includes(q) || f.sido.includes(q) || f.sigungu.includes(q));
-            const cls = [
-              'fac-pill',
-              it.part===1 ? 'two-d1' : (it.part===2 ? 'two-d2' : ''),
-              match ? 'hl-match' : '',
-              st==='완료' ? 'done' : ''
-            ].join(' ');
-            const label = it.part===1 ? `${f.name} [1/2▶]` : (it.part===2 ? `◀ ${f.name} [2/2]` : f.name);
-            inner += `<div class="${cls}" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+getEffort(f.id)+'일)')}">
-              <i class="dot dot-${st}"></i><span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
-            </div>`;
-          });
-        }
-
-        html += `<td class="${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${t.id}','${d}')">${inner}</td>`;
+        inner += renderCellPills(items, sd, q, t);
+        html += `<td class="${dow===5?'fri-cell':''}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropCell(event,'${t.id}','${d}',false)">${inner}</td>`;
       });
       html += `</tr>`;
     });
@@ -813,12 +1056,43 @@ function renderCalendar() {
   html += `</tbody></table>`;
   document.getElementById('calWrap').innerHTML = html;
 
-  // Unassigned tray
   const unassigned = RAW_FACILITIES.filter(f => !sd.assignments[f.id]);
   document.getElementById('unassignedTitle').textContent = `미배정 시설 (${unassigned.length}개소)`;
   document.getElementById('unassignedTray').innerHTML = unassigned.length
     ? unassigned.map(f => `<div class="fac-pill" style="width:auto;" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="openFacModal(${f.id})"><i class="dot dot-초안"></i>[${f.sido}] ${esc(f.name)} (${getEffort(f.id)}일)</div>`).join('')
     : '<span style="color:var(--ok);font-weight:700;">✅ 350개소 전체 배정 완료!</span>';
+}
+
+function renderCellPills(items, sd, q, team) {
+  if (calViewMode === 'region' && items.length > 0) {
+    const regs = {};
+    items.forEach(it => {
+      const f = RAW_FACILITIES.find(x=>x.id===it.fid);
+      const k = `${f.sido} ${f.sigungu}`;
+      regs[k] = (regs[k]||0) + 1;
+    });
+    return Object.entries(regs).map(([k,c])=>`<div class="reg-badge">${esc(k)} (${c})</div>`).join('');
+  }
+  return items.map(it => {
+    const f = RAW_FACILITIES.find(x=>x.id===it.fid);
+    const st = sd.statuses[f.id] || '초안';
+    const match = q && (f.name.toLowerCase().includes(q) || f.sido.includes(q) || f.sigungu.includes(q));
+    const prefHit = !team.isOut && matchesPref(f, team);
+    const cls = [
+      'fac-pill',
+      it.part===1 ? 'two-d1' : (it.part===2 ? 'two-d2' : ''),
+      it.isOut ? 'is-out' : '',
+      match ? 'hl-match' : '',
+      st==='완료' ? 'done' : ''
+    ].join(' ');
+    const label = it.part===1 ? `${f.name} [1/2▶]` : (it.part===2 ? `◀ ${f.name} [2/2]` : f.name);
+    return `<div class="${cls}" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+getEffort(f.id,it.isOut)+'일)')}">
+      <i class="dot dot-${st}"></i>
+      ${it.isOut ? '<span class="tag-mini tag-out">용역</span>' : ''}
+      ${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}
+      <span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
+    </div>`;
+  }).join('');
 }
 
 function toggleCalMode() {
@@ -832,14 +1106,15 @@ function onDragStart(e, fid) { e.dataTransfer.setData('text/plain', String(fid))
 function onDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
 function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
 
-function onDropCell(e, teamId, dateStr) {
+function onDropCell(e, teamId, dateStr, isOutRow) {
   e.preventDefault();
   e.currentTarget.classList.remove('drag-over');
   const fid = Number(e.dataTransfer.getData('text/plain'));
   if (!fid) return;
 
-  const eff = getEffort(fid);
-  const team = state.teams.find(t => t.id === teamId);
+  const eff = getEffort(fid, isOutRow);
+  const allTeams = [...state.teams, ...getOutsourceTeams(curSeason().outsource)];
+  const team = allTeams.find(t => t.id === teamId);
   if (eff >= 2.0) {
     const d2 = addDays(dateStr, 1);
     if (isDateBlockedForTeam(d2, team, state.concepts)) {
@@ -856,30 +1131,29 @@ function onDropCell(e, teamId, dateStr) {
   const st = curSeason().statuses[fid] || '초안';
   if (st === '공문발송') {
     const f = RAW_FACILITIES.find(x => x.id === fid);
-    pendingDrop = { fid, teamId, dateStr };
-    document.getElementById('warnMsg').innerHTML = `<b>${esc(f.name)}</b>은(는) 이미 <b style="color:#ea580c">공문발송</b> 상태입니다.<br>${dateStr} (${esc(team.name)})로 이동하면 변경 공문 발송이 필요합니다. 계속할까요?`;
+    pendingDrop = { fid, teamId, dateStr, isOutRow };
+    document.getElementById('warnMsg').innerHTML = `<b>${esc(f.name)}</b>은(는) 이미 <b style="color:#ea580c">공문발송</b> 상태입니다.<br>${dateStr} (${esc(team?.name||teamId)})로 이동하면 변경 공문 발송이 필요합니다. 계속할까요?`;
     document.getElementById('warnConfirmBtn').onclick = () => {
       closeModal('warnModal');
-      commitMove(pendingDrop.fid, pendingDrop.teamId, pendingDrop.dateStr, true);
+      commitMove(pendingDrop.fid, pendingDrop.teamId, pendingDrop.dateStr, pendingDrop.isOutRow, true);
     };
     openModal('warnModal');
     return;
   }
-  commitMove(fid, teamId, dateStr, false);
+  commitMove(fid, teamId, dateStr, isOutRow, false);
 }
 
-function commitMove(fid, teamId, dateStr, wasOfficial) {
+function commitMove(fid, teamId, dateStr, isOutRow, wasOfficial) {
   pushUndo();
   const f = RAW_FACILITIES.find(x => x.id === fid);
   const prev = curSeason().assignments[fid];
-  curSeason().assignments[fid] = { teamId, date: dateStr };
-  addLog(wasOfficial ? '공문일정변경' : '일정이동', `${f.name}: ${prev?prev.date:'미배정'} → ${dateStr} (${teamId}조)`);
-  saveState();
-  renderAll();
-  toast(`✅ ${f.name} → ${dateStr} (${teamId}조) 이동 완료`);
+  curSeason().assignments[fid] = { teamId, date: dateStr, isOutsource: !!isOutRow };
+  addLog(wasOfficial ? '공문일정변경' : '일정이동', `${f.name}: ${prev?prev.date:'미배정'} → ${dateStr} (${teamId})`);
+  saveState(); renderAll();
+  toast(`✅ ${f.name} → ${dateStr} 이동 완료`);
 }
 
-// Facility Modal + Nearby Replacement
+// Facility Modal
 function haversine(lat1,lng1,lat2,lng2){
   const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
   const a=Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
@@ -892,13 +1166,13 @@ function openFacModal(fid) {
   const sd = curSeason();
   const a = sd.assignments[fid];
   const st = sd.statuses[fid] || '초안';
-  const eff = getEffort(fid);
+  const isOut = isOutsourceTarget(f, sd.outsource);
+  const eff = getEffort(fid, a ? a.isOutsource : isOut);
   const note = state.masterNotes[fid] || '';
+  const ov = state.outOverrides[fid] || 'auto';
+  const allTeams = [...state.teams, ...(sd.outsource.enabled ? getOutsourceTeams(sd.outsource) : [])];
 
-  // Complex facilities within 150m
   const complex = RAW_FACILITIES.filter(x => x.id !== fid && haversine(f.lat,f.lng,x.lat,x.lng) <= 0.15);
-
-  // Nearby replacements (other facilities sorted by distance)
   const nearby = RAW_FACILITIES
     .filter(x => x.id !== fid)
     .map(x => ({ ...x, dist: haversine(f.lat,f.lng,x.lat,x.lng), assigned: !!sd.assignments[x.id] }))
@@ -920,9 +1194,17 @@ function openFacModal(fid) {
       <label>배정 조 / 날짜</label>
       <select id="fmTeam">
         <option value="">미배정</option>
-        ${state.teams.map(t=>`<option value="${t.id}" ${a?.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
+        ${allTeams.map(t=>`<option value="${t.id}" ${a?.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
       </select>
       <input id="fmDate" type="date" value="${a?.date || sd.startDate}" />
+    </div>
+    <div class="form-row">
+      <label>용역 대상 지정</label>
+      <select id="fmOutOv">
+        <option value="auto" ${ov==='auto'?'selected':''}>자동 규칙 따름 (현재: ${isOut?'🤝 용역 대상':'🏢 자체점검'})</option>
+        <option value="force_out" ${ov==='force_out'?'selected':''}>🤝 강제 용역 대상으로 지정</option>
+        <option value="force_self" ${ov==='force_self'?'selected':''}>🏢 강제 자체점검으로 지정</option>
+      </select>
     </div>
     <div class="form-row">
       <label>공문·진행 상태</label>
@@ -931,7 +1213,7 @@ function openFacModal(fid) {
       </select>
       <label style="min-width:85px;margin-left:8px;">실측 공수</label>
       <select id="fmEffort">
-        ${[0.33,0.5,1.0,1.5,2.0].map(v=>`<option value="${v}" ${eff===v?'selected':''}>${v}일 ${v===0.5&&f.area>=state.rules.thXL?'(일부용역)':''}</option>`).join('')}
+        ${[0.33,0.5,1.0,1.5,2.0].map(v=>`<option value="${v}" ${eff===v?'selected':''}>${v}일</option>`).join('')}
       </select>
     </div>
     <div class="form-row" style="align-items:flex-start;">
@@ -966,8 +1248,12 @@ function saveFacModal(fid) {
   const st = document.getElementById('fmStatus').value;
   const eff = parseFloat(document.getElementById('fmEffort').value);
   const note = document.getElementById('fmNote').value.trim();
+  const ov = document.getElementById('fmOutOv').value;
 
-  if (tId && dt) sd.assignments[fid] = { teamId: tId, date: dt };
+  if (ov === 'auto') delete state.outOverrides[fid];
+  else state.outOverrides[fid] = ov;
+
+  if (tId && dt) sd.assignments[fid] = { teamId: tId, date: dt, isOutsource: tId.startsWith('O') };
   else delete sd.assignments[fid];
 
   sd.statuses[fid] = st;
@@ -975,12 +1261,10 @@ function saveFacModal(fid) {
     state.masterEffort[fid] = { days: eff, manual: true };
     addLog('실측공수보정', `${f.name}: ${eff}일로 보정 (4회차 승계)`);
   } else {
-    addLog('시설정보수정', `${f.name}: ${st} / ${tId?tId+'조 '+dt:'미배정'}`);
+    addLog('시설정보수정', `${f.name}: ${st} / ${tId?tId+' '+dt:'미배정'}`);
   }
   state.masterNotes[fid] = note;
-  saveState();
-  closeModal('facModal');
-  renderAll();
+  saveState(); closeModal('facModal'); renderAll();
   toast('✅ 저장되었습니다.');
 }
 
@@ -995,14 +1279,12 @@ function swapFacility(oldId, newId) {
   sd.assignments[newId] = { ...slot };
   if (newPrev) sd.assignments[oldId] = newPrev;
   else delete sd.assignments[oldId];
-  addLog('인근대체', `${oldF.name} ↔ ${newF.name} (${slot.date} ${slot.teamId}조)`);
-  saveState();
-  closeModal('facModal');
-  renderAll();
+  addLog('인근대체', `${oldF.name} ↔ ${newF.name} (${slot.date} ${slot.teamId})`);
+  saveState(); closeModal('facModal'); renderAll();
   toast(`🔄 ${newF.name}(으)로 대체 완료!`);
 }
 
-// MAP ENGINE (Naver Maps primary with 1n23l24zz8 + Leaflet automatic fallback)
+// MAP ENGINE
 window.navermap_authFailure = function() {
   initLeafletFallback('네이버 지도 인증 대기 중 — NCP 콘솔 Web 서비스 URL에 현재 주소를 등록하면 네이버 지도로 자동 전환됩니다.');
 };
@@ -1010,14 +1292,9 @@ window.navermap_authFailure = function() {
 function initMap() {
   const banner = document.getElementById('mapBanner');
   if (mapEngine !== 'none') return;
-
   if (typeof naver !== 'undefined' && naver.maps) {
     try {
-      naverMap = new naver.maps.Map('mapBox', {
-        center: new naver.maps.LatLng(36.35, 127.85),
-        zoom: 7,
-        zoomControl: true
-      });
+      naverMap = new naver.maps.Map('mapBox', { center: new naver.maps.LatLng(36.35, 127.85), zoom: 7, zoomControl: true });
       naverInfoWin = new naver.maps.InfoWindow({ borderWidth: 0, backgroundColor: 'transparent' });
       mapEngine = 'naver';
       banner.className = 'map-banner ok';
@@ -1041,7 +1318,7 @@ function initLeafletFallback(msg) {
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(leafletMap);
   const banner = document.getElementById('mapBanner');
   banner.className = 'map-banner';
-  const origin = location.origin === 'null' ? 'https://배포주소.vercel.app' : location.origin;
+  const origin = location.origin === 'null' ? 'https://kspo-safety-map.vercel.app' : location.origin;
   banner.innerHTML = `<span>⚠️ ${msg} <b style="margin-left:4px;">(${origin})</b></span><button onclick="navigator.clipboard?.writeText('${origin}');toast('현재 주소가 복사되었습니다!')">📋 현재 주소 복사</button>`;
   renderMapMarkers();
 }
@@ -1051,15 +1328,39 @@ function renderMapUI() {
   document.getElementById('sidoChips').innerHTML = sidos.map(s =>
     `<button class="chip ${s===selectedSido?'active':''}" onclick="selectedSido='${s}';renderMapUI();renderMapMarkers()">${s}</button>`
   ).join('');
+
+  const cats = ['전체','프로','재지정','추천','신규'];
+  document.getElementById('catChips').innerHTML = cats.map(c =>
+    `<button class="chip ${c===selectedCat?'cat-active':''}" onclick="selectedCat='${c}';renderMapUI();renderMapMarkers()">${c}</button>`
+  ).join('');
+
+  const outs = [['전체','전체'],['자체','🏢 자체점검만'],['용역','🤝 용역대상만']];
+  document.getElementById('outChips').innerHTML = outs.map(([k,lbl]) =>
+    `<button class="chip ${k===selectedOutFilter?'out-active':''}" onclick="selectedOutFilter='${k}';renderMapUI();renderMapMarkers()">${lbl}</button>`
+  ).join('');
+
   const sel = document.getElementById('mapFilterTeam');
   const cur = sel.value;
-  sel.innerHTML = `<option value="ALL">전체 조</option>` + state.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('') + `<option value="NONE">미배정</option>`;
+  const outTeams = curSeason().outsource.enabled ? getOutsourceTeams(curSeason().outsource) : [];
+  sel.innerHTML = `<option value="ALL">전체 조</option>` +
+    state.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('') +
+    outTeams.map(t=>`<option value="${t.id}">🤝 ${esc(t.name)}</option>`).join('') +
+    `<option value="NONE">미배정</option>`;
   sel.value = cur || 'ALL';
 }
 
 function renderMapMarkers() {
+  const colorMode = document.getElementById('mapColorMode').value;
+  const legendMap = {
+    status: [['#64748b','초안'],['#2563eb','협의중'],['#f97316','공문발송'],['#10b981','완료']],
+    cat: [['#dc2626','프로스포츠(62)'],['#d97706','재지정(56)'],['#2563eb','지자체추천(91)'],['#059669','신규(141)']],
+    out: [['#2563eb','🏢 자체점검'],['#7c3aed','🤝 용역 합동 대상']]
+  };
+  document.getElementById('mapLegend').innerHTML = '<b>범례:</b>' + legendMap[colorMode].map(([c,l]) =>
+    `<span><i class="dot" style="background:${c};width:9px;height:9px;"></i> ${l}</span>`
+  ).join('');
+
   if (mapEngine === 'none') return;
-  // Clear markers
   mapMarkers.forEach(m => mapEngine === 'naver' ? m.setMap(null) : leafletMap.removeLayer(m));
   mapMarkers = [];
 
@@ -1070,6 +1371,10 @@ function renderMapMarkers() {
 
   const filtered = RAW_FACILITIES.filter(f => {
     if (selectedSido !== '전체' && f.sido !== selectedSido) return false;
+    if (selectedCat !== '전체' && f.cat !== selectedCat) return false;
+    const isOut = isOutsourceTarget(f, sd.outsource);
+    if (selectedOutFilter === '용역' && !isOut) return false;
+    if (selectedOutFilter === '자체' && isOut) return false;
     const a = sd.assignments[f.id];
     if (teamF === 'NONE' && a) return false;
     if (teamF !== 'ALL' && teamF !== 'NONE' && a?.teamId !== teamF) return false;
@@ -1079,27 +1384,30 @@ function renderMapMarkers() {
     return true;
   });
 
-  const colorMap = { '초안':'#64748b', '협의중':'#2563eb', '공문발송':'#f97316', '완료':'#10b981' };
+  const stCol = { '초안':'#64748b', '협의중':'#2563eb', '공문발송':'#f97316', '완료':'#10b981' };
+  const catCol = { '프로':'#dc2626', '재지정':'#d97706', '추천':'#2563eb', '신규':'#059669' };
 
   filtered.forEach(f => {
     const a = sd.assignments[f.id];
     const st = sd.statuses[f.id] || '초안';
-    const col = colorMap[st] || '#2563eb';
-    const eff = getEffort(f.id);
+    const isOut = isOutsourceTarget(f, sd.outsource);
+    const col = colorMode === 'cat' ? (catCol[f.cat]||'#2563eb') : (colorMode === 'out' ? (isOut?'#7c3aed':'#2563eb') : (stCol[st]||'#2563eb'));
+    const eff = getEffort(f.id, isOut);
 
     if (mapEngine === 'naver') {
       const mk = new naver.maps.Marker({
         position: new naver.maps.LatLng(f.lat, f.lng),
         map: naverMap,
         icon: {
-          content: `<div style="width:14px;height:14px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);"></div>`,
+          content: `<div style="width:14px;height:14px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);"></div>`,
           anchor: new naver.maps.Point(7, 7)
         }
       });
       naver.maps.Event.addListener(mk, 'click', () => {
-        naverInfoWin.setContent(`<div style="background:#fff;padding:10px 12px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.2);min-width:210px;font-size:12px;">
-          <b>${esc(f.name)}</b><div style="color:#64748b;margin:3px 0;">${esc(f.sido+' '+f.sigungu)} · ${eff}일 · ${st}</div>
-          <div style="margin-bottom:6px;">${a ? `📅 ${a.date} (${a.teamId}조)` : '미배정'}</div>
+        naverInfoWin.setContent(`<div style="background:#fff;padding:10px 12px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.22);min-width:220px;font-size:12px;">
+          <b>${esc(f.name)}</b> <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${isOut?'#f3e8ff':'#eff6ff'};color:${isOut?'#6d28d9':'#1d4ed8'};font-weight:700;">${isOut?'용역':'자체'}</span>
+          <div style="color:#64748b;margin:3px 0;">${esc(f.cat)} · ${esc(f.sido+' '+f.sigungu)} · ${eff}일 · ${st}</div>
+          <div style="margin-bottom:6px;">${a ? `📅 ${a.date} (${a.teamId})` : '미배정'}</div>
           <button class="primary" onclick="openFacModal(${f.id})" style="padding:4px 8px;font-size:11px;">상세·수정</button>
         </div>`);
         naverInfoWin.open(naverMap, mk);
@@ -1107,12 +1415,11 @@ function renderMapMarkers() {
       mapMarkers.push(mk);
     } else if (mapEngine === 'leaflet') {
       const mk = L.circleMarker([f.lat, f.lng], { radius:6, fillColor:col, color:'#fff', weight:2, fillOpacity:.9 }).addTo(leafletMap);
-      mk.bindPopup(`<b>${esc(f.name)}</b><br>${esc(f.sido+' '+f.sigungu)} · ${eff}일 (${st})<br>${a?a.date+' '+a.teamId+'조':'미배정'}<br><button onclick="openFacModal(${f.id})" style="margin-top:5px;">상세·수정</button>`);
+      mk.bindPopup(`<b>${esc(f.name)}</b> (${isOut?'용역':'자체'})<br>${esc(f.cat)} · ${esc(f.sido+' '+f.sigungu)} · ${eff}일 (${st})<br>${a?a.date+' '+a.teamId:'미배정'}<br><button onclick="openFacModal(${f.id})" style="margin-top:5px;">상세·수정</button>`);
       mapMarkers.push(mk);
     }
   });
 
-  // Fit bounds if filtered by Sido
   if (selectedSido !== '전체' && filtered.length > 0) {
     if (mapEngine === 'naver') {
       const b = new naver.maps.LatLngBounds();
@@ -1124,12 +1431,13 @@ function renderMapMarkers() {
   }
 
   document.getElementById('mapSideList').innerHTML = `<div style="font-weight:800;margin-bottom:6px;">표시 시설 (${filtered.length}개소)</div>` +
-    filtered.slice(0, 120).map(f => {
+    filtered.slice(0, 140).map(f => {
       const a = sd.assignments[f.id];
       const st = sd.statuses[f.id] || '초안';
+      const isOut = isOutsourceTarget(f, sd.outsource);
       return `<div class="side-item" onclick="focusMapFac(${f.id})">
-        <div style="font-weight:700;"><i class="dot dot-${st}"></i> ${esc(f.name)}</div>
-        <div style="font-size:11px;color:var(--muted);">${esc(f.sido+' '+f.sigungu)} · ${getEffort(f.id)}일 · ${a?a.date+' ('+a.teamId+'조)':'미배정'}</div>
+        <div style="font-weight:700;display:flex;align-items:center;gap:4px;"><i class="dot dot-${st}"></i> <span>${esc(f.name)}</span> ${isOut?'<span class="tag-mini tag-out">용역</span>':''}</div>
+        <div style="font-size:11px;color:var(--muted);">${esc(f.cat)} · ${esc(f.sido+' '+f.sigungu)} · ${f.area.toLocaleString()}㎡ · ${a?a.date+' ('+a.teamId+')':'미배정'}</div>
       </div>`;
     }).join('');
 }
@@ -1145,35 +1453,39 @@ function focusMapFac(fid) {
 // ANALYTICS
 function renderAnalytics() {
   const sd = curSeason();
-  const totalEff = RAW_FACILITIES.reduce((s,f)=>s+getEffort(f.id), 0);
+  const out = sd.outsource;
+  let selfCnt = 0, outCnt = 0, selfEff = 0, outEff = 0;
   const stCount = { '초안':0, '협의중':0, '공문발송':0, '완료':0 };
-  RAW_FACILITIES.forEach(f => { stCount[sd.statuses[f.id] || '초안']++; });
+
+  RAW_FACILITIES.forEach(f => {
+    stCount[sd.statuses[f.id] || '초안']++;
+    const isOut = isOutsourceTarget(f, out);
+    const e = getEffort(f.id, isOut);
+    if (isOut) { outCnt++; outEff += e; }
+    else { selfCnt++; selfEff += e; }
+  });
 
   document.getElementById('anaCards').innerHTML = `
-    <div class="stat-box"><div class="lbl">전체 취약시설 / 총 공수</div><div class="val">350개소 <span style="font-size:14px;color:var(--primary)">${totalEff.toFixed(1)}일</span></div></div>
+    <div class="stat-box"><div class="lbl">자체점검 / 공수</div><div class="val">${selfCnt}개소 <span style="font-size:13px;color:var(--primary)">${selfEff.toFixed(1)}일</span></div></div>
+    <div class="stat-box"><div class="lbl">용역 합동 / 체시법 공수</div><div class="val" style="color:#7c3aed">${outCnt}개소 <span style="font-size:13px;">${outEff.toFixed(1)}일</span></div></div>
     <div class="stat-box"><div class="lbl">공문발송 완료</div><div class="val" style="color:#ea580c">${stCount['공문발송']}개소</div></div>
     <div class="stat-box"><div class="lbl">점검 완료</div><div class="val" style="color:var(--ok)">${stCount['완료']}개소 (${Math.round(stCount['완료']/350*100)}%)</div></div>
-    <div class="stat-box"><div class="lbl">유효 취약조 수</div><div class="val">${state.teams.length}개조 <span style="font-size:13px;color:var(--muted)">(${(state.teams.reduce((s,t)=>s+t.weight,0)/100).toFixed(1)}유효)</span></div></div>
   `;
 
-  // Team fairness
   const totalWeight = state.teams.reduce((s,t)=>s+t.weight, 0) || 100;
-  let tHtml = `<thead><tr><th>조</th><th>가중치</th><th>배정 개소</th><th>총 공수</th><th>출장 일수</th><th>지방 숙박</th><th>달성률</th></tr></thead><tbody>`;
+  let tHtml = `<thead><tr><th>조</th><th>가중치</th><th>배정</th><th>총 공수</th><th>출장일</th><th>지방숙박</th><th>선호매칭</th><th>달성률</th></tr></thead><tbody>`;
   const monthLoad = {};
 
-  state.teams.forEach(t => {
-    let cnt = 0, effSum = 0;
-    const workDates = new Set();
-    const provDates = new Set();
-
+  const collectTeamStats = (t) => {
+    let cnt = 0, effSum = 0, prefCnt = 0;
+    const workDates = new Set(), provDates = new Set();
     Object.entries(sd.assignments).forEach(([fidStr, a]) => {
       if (a.teamId !== t.id) return;
       const f = RAW_FACILITIES.find(x=>x.id===Number(fidStr));
-      const e = getEffort(f.id);
+      const e = getEffort(f.id, a.isOutsource);
       cnt++; effSum += e;
+      if (!t.isOut && matchesPref(f, t)) prefCnt++;
       workDates.add(a.date);
-      const m1 = a.date.slice(0,7);
-      monthLoad[m1] = monthLoad[m1] || { days:0, nights:0 };
       if (!METRO_SIDO.has(f.sido)) provDates.add(a.date);
       if (e >= 2.0) {
         const d2 = addDays(a.date,1);
@@ -1181,27 +1493,38 @@ function renderAnalytics() {
         if (!METRO_SIDO.has(f.sido)) provDates.add(d2);
       }
     });
-
     workDates.forEach(d => { const m=d.slice(0,7); monthLoad[m]=monthLoad[m]||{days:0,nights:0}; monthLoad[m].days++; });
-    const sortedProv = [...provDates].sort();
+    const sp = [...provDates].sort();
     let nights = 0;
-    for (let i=0;i<sortedProv.length-1;i++) {
-      if (addDays(sortedProv[i],1) === sortedProv[i+1]) {
-        nights++;
-        const m = sortedProv[i].slice(0,7);
-        monthLoad[m] = monthLoad[m] || {days:0,nights:0};
-        monthLoad[m].nights++;
-      }
-    }
+    for (let i=0;i<sp.length-1;i++) if (addDays(sp[i],1)===sp[i+1]) { nights++; const m=sp[i].slice(0,7); monthLoad[m]=monthLoad[m]||{days:0,nights:0}; monthLoad[m].nights++; }
+    return { cnt, effSum, workDays: workDates.size, nights, prefCnt };
+  };
 
-    const expected = totalEff * (t.weight / totalWeight);
-    const ratio = expected ? Math.round(effSum / expected * 100) : 0;
-    tHtml += `<tr><td><b>${esc(t.name)}</b></td><td>${t.weight}%</td><td>${cnt}</td><td>${effSum.toFixed(1)}일</td><td><b>${workDates.size}일</b></td><td style="color:#7c3aed;font-weight:700;">${nights}박</td><td>${ratio}%</td></tr>`;
+  state.teams.forEach(t => {
+    const s = collectTeamStats(t);
+    const expected = selfEff * (t.weight / totalWeight);
+    const ratio = expected ? Math.round(s.effSum / expected * 100) : 0;
+    tHtml += `<tr><td><b>${esc(t.name)}</b></td><td>${t.weight}%</td><td>${s.cnt}</td><td>${s.effSum.toFixed(1)}일</td><td><b>${s.workDays}일</b></td><td style="color:#7c3aed;font-weight:700;">${s.nights}박</td><td style="color:#15803d;font-weight:700;">${s.prefCnt}건</td><td>${ratio}%</td></tr>`;
   });
   tHtml += `</tbody>`;
   document.getElementById('teamFairTable').innerHTML = tHtml;
 
-  // Monthly load chart
+  // Outsource summary card
+  const outTeams = out.enabled ? getOutsourceTeams(out) : [];
+  if (out.enabled && outTeams.length) {
+    let oRows = outTeams.map(ot => {
+      const s = collectTeamStats(ot);
+      return `<tr><td><b>🤝 ${esc(ot.name)}</b></td><td>${s.cnt}개소</td><td>${s.effSum.toFixed(1)}일</td><td>${s.workDays}일</td><td>${s.nights}박</td></tr>`;
+    }).join('');
+    document.getElementById('outAnaCard').style.display = 'block';
+    document.getElementById('outAnaCard').innerHTML = `
+      <h3 style="margin-bottom:8px;font-size:14px;color:#5b21b6;">🤝 용역 합동 투입 현황 (${out.startDate} ~ ${out.endDate || '-'} · ${out.teamCount}개조)</h3>
+      <table class="tbl"><thead><tr><th>용역조</th><th>배정 개소</th><th>체시법 공수</th><th>투입 일수</th><th>지방 숙박</th></tr></thead><tbody>${oRows}</tbody></table>
+    `;
+  } else {
+    document.getElementById('outAnaCard').style.display = 'none';
+  }
+
   const mKeys = Object.keys(monthLoad).sort();
   const maxD = Math.max(1, ...mKeys.map(k => monthLoad[k].days));
   document.getElementById('monthlyLoadChart').innerHTML = mKeys.map(k => `
@@ -1213,7 +1536,6 @@ function renderAnalytics() {
     </div>
   `).join('') || '<span style="color:var(--muted)">배정 데이터 없음</span>';
 
-  // Sido progress
   const sidoMap = {};
   RAW_FACILITIES.forEach(f => {
     sidoMap[f.sido] = sidoMap[f.sido] || { total:0, done:0 };
@@ -1231,7 +1553,7 @@ function renderAnalytics() {
 // LOGS
 function renderLogs() {
   const logs = curSeason().logs;
-  document.getElementById('logTable').innerHTML = `<thead><tr><th style="width:100px">시각</th><th style="width:80px">수정자</th><th style="width:90px">구분</th><th style="text-align:left">내용</th></tr></thead><tbody>` +
+  document.getElementById('logTable').innerHTML = `<thead><tr><th style="width:100px">시각</th><th style="width:80px">수정자</th><th style="width:95px">구분</th><th style="text-align:left">내용</th></tr></thead><tbody>` +
     (logs.length ? logs.map(l=>`<tr><td>${l.ts}</td><td><b>${esc(l.who)}</b></td><td>${esc(l.action)}</td><td style="text-align:left">${esc(l.detail)}</td></tr>`).join('')
     : `<tr><td colspan="4" style="color:var(--muted);padding:20px;">기록된 변동이력이 없습니다.</td></tr>`) + `</tbody>`;
 }
@@ -1245,7 +1567,9 @@ function toggleMobileView() {
   if (mobileMode) {
     document.getElementById('panel-mob').classList.add('active');
     const sel = document.getElementById('mobTeam');
-    sel.innerHTML = state.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
+    const outTeams = curSeason().outsource.enabled ? getOutsourceTeams(curSeason().outsource) : [];
+    sel.innerHTML = state.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('') +
+      outTeams.map(t=>`<option value="${t.id}">🤝 ${esc(t.name)}</option>`).join('');
     if (!document.getElementById('mobDate').value) document.getElementById('mobDate').value = curSeason().startDate;
     renderMobileView();
   } else {
@@ -1269,10 +1593,10 @@ function renderMobileView() {
     const navUrl = `https://map.naver.com/v5/search/${encodeURIComponent(f.sido + ' ' + f.sigungu + ' ' + f.name)}`;
     return `<div class="mob-card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <b style="font-size:14px;">${esc(f.name)}</b>
+        <b style="font-size:14px;">${it.isOut?'🤝 ':''}${esc(f.name)}</b>
         <span style="font-size:11px;font-weight:700;color:var(--primary);">${st}</span>
       </div>
-      <div style="font-size:12px;color:var(--muted);margin:4px 0;">${esc(f.addr)} · ${getEffort(f.id)}일</div>
+      <div style="font-size:12px;color:var(--muted);margin:4px 0;">${esc(f.addr)} · ${getEffort(f.id,it.isOut)}일</div>
       <div style="display:flex;gap:6px;margin:8px 0;">
         <a href="${navUrl}" target="_blank" style="flex:1;text-align:center;background:#03c75a;color:#fff;padding:8px;border-radius:7px;font-weight:700;text-decoration:none;font-size:12px;">🧭 네이버 지도 길찾기</a>
         <button class="ok" style="flex:1;" onclick="quickDone(${f.id})">${st==='완료'?'✅ 완료됨':'✔ 점검 완료'}</button>
@@ -1301,18 +1625,30 @@ function openSettings(tabIdx) {
   document.getElementById('optProMin1').checked = state.rules.proMin1;
   document.getElementById('optSimple033').checked = state.rules.simple033;
   document.getElementById('optStadium2').checked = state.rules.stadium2;
-  document.getElementById('optOutsourceXL').checked = state.rules.outsourceXL;
   previewEffort();
 
   document.getElementById('cfgStartDate').value = curSeason().startDate;
   document.getElementById('cfgEndDate').value = curSeason().endDate;
+  document.getElementById('c0MetroFirst').checked = !!state.concepts.c0MetroFirst;
   document.getElementById('c1Fri').checked = state.concepts.c1Fri;
   document.getElementById('c2Season').checked = state.concepts.c2Season;
   document.getElementById('c3Cluster').checked = state.concepts.c3Cluster;
 
   renderTeamConfig();
   document.getElementById('cfgBlockedDates').value = state.blockedDates.join(',');
+  document.getElementById('cfgSandwichMode').value = state.sandwichMode || 'none';
+  previewSandwich();
   document.getElementById('natInput').value = curSeason().national.map(n=>`${n.date}, ${n.name}`).join('\n');
+
+  const out = curSeason().outsource;
+  document.getElementById('outEnabled').checked = !!out.enabled;
+  document.getElementById('outStartDate').value = out.startDate;
+  document.getElementById('outTeamCount').value = String(out.teamCount || 8);
+  document.getElementById('outEffort').value = String(out.effort || 0.5);
+  document.getElementById('outIncArea').checked = !!out.incArea;
+  document.getElementById('outAreaTh').value = out.areaTh || 30000;
+  document.getElementById('outIncPro').checked = !!out.incPro;
+  previewOutsource();
 
   switchSetTab(tabIdx, document.querySelectorAll('.mtab')[tabIdx]);
   openModal('settingsModal');
@@ -1321,7 +1657,7 @@ function openSettings(tabIdx) {
 function switchSetTab(idx, btn) {
   document.querySelectorAll('.mtab').forEach(b=>b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  [0,1,2].forEach(i => document.getElementById('setTab'+i).style.display = i===idx ? 'block' : 'none');
+  [0,1,2,3].forEach(i => document.getElementById('setTab'+i).style.display = i===idx ? 'block' : 'none');
 }
 
 function readRuleInputs() {
@@ -1331,8 +1667,7 @@ function readRuleInputs() {
     thM: Number(document.getElementById('thM').value) || 1500,
     proMin1: document.getElementById('optProMin1').checked,
     simple033: document.getElementById('optSimple033').checked,
-    stadium2: document.getElementById('optStadium2').checked,
-    outsourceXL: document.getElementById('optOutsourceXL').checked
+    stadium2: document.getElementById('optStadium2').checked
   };
 }
 
@@ -1342,11 +1677,10 @@ function previewEffort() {
   let sum = 0;
   RAW_FACILITIES.forEach(f => {
     const d = calcBaseEffort(f, r);
-    sum += d;
-    dist[String(d)] = (dist[String(d)]||0) + 1;
+    sum += d; dist[String(d)] = (dist[String(d)]||0) + 1;
   });
   document.getElementById('effortPreview').innerHTML = `
-    <b>실시간 350개소 공수 미리보기:</b> 총 <b style="color:var(--primary);font-size:15px;">${sum.toFixed(1)}일</b><br>
+    <b>자체점검 기준 350개소 공수:</b> 총 <b style="color:var(--primary);font-size:15px;">${sum.toFixed(1)}일</b><br>
     <span style="font-size:12px;">초대형(2.0일): <b>${dist['2.0']||0}</b> · 대형(1.0일): <b>${dist['1.0']||0}</b> · 중형(0.5일): <b>${dist['0.5']||0}</b> · 소형(0.33일): <b>${dist['0.33']||0}</b></span>
   `;
 }
@@ -1355,22 +1689,26 @@ function applyEffortRules(reschedule) {
   pushUndo();
   state.rules = readRuleInputs();
   recalcAllEffort(document.getElementById('optKeepManual').checked);
-  addLog('공수기준변경', `초대형≥${state.rules.thXL}㎡, 대형≥${state.rules.thL}㎡, 일부용역:${state.rules.outsourceXL?'ON':'OFF'}`);
+  addLog('공수기준변경', `초대형≥${state.rules.thXL}㎡, 대형≥${state.rules.thL}㎡`);
   if (reschedule) autoSchedule(state.season, state.concepts);
   saveState(); closeModal('settingsModal'); renderAll();
-  toast(reschedule ? '✨ 새 공수 기준으로 350개소 자동재배치 완료!' : '✅ 350개소 공수 기준이 적용되었습니다.');
+  toast(reschedule ? '✨ 새 공수 기준으로 자동재배치 완료!' : '✅ 공수 기준이 저장되었습니다.');
 }
 
 function compareConcept2() {
   const sd = document.getElementById('cfgStartDate').value || curSeason().startDate;
-  const base = { c1Fri: document.getElementById('c1Fri').checked, c3Cluster: document.getElementById('c3Cluster').checked };
+  const base = {
+    c0MetroFirst: document.getElementById('c0MetroFirst').checked,
+    c1Fri: document.getElementById('c1Fri').checked,
+    c3Cluster: document.getElementById('c3Cluster').checked
+  };
   const resA = simulateSchedule(state.season, { ...base, c2Season: false }, sd);
   const resB = simulateSchedule(state.season, { ...base, c2Season: true }, sd);
 
   document.getElementById('abResult').innerHTML = `
     <div class="ab-grid">
       <div class="ab-card">
-        <b>A안: 컨셉 2 미적용 (권역 우선)</b>
+        <b>A안: 컨셉 2 미적용 (권역·수도권 우선)</b>
         <ul style="margin:8px 0 10px 16px;font-size:12px;">
           <li>예상 마감일: <b>${resA.lastDate}</b></li>
           <li>지방 숙박 합계: <b>${resA.overnights}박</b></li>
@@ -1393,16 +1731,14 @@ function compareConcept2() {
   `;
 }
 
-function applyAB(useC2) {
-  document.getElementById('c2Season').checked = useC2;
-  runAutoScheduleFromUI();
-}
+function applyAB(useC2) { document.getElementById('c2Season').checked = useC2; runAutoScheduleFromUI(); }
 
 function runAutoScheduleFromUI() {
   pushUndo();
   curSeason().startDate = document.getElementById('cfgStartDate').value;
   curSeason().endDate = document.getElementById('cfgEndDate').value;
   state.concepts = {
+    c0MetroFirst: document.getElementById('c0MetroFirst').checked,
     c1Fri: document.getElementById('c1Fri').checked,
     c2Season: document.getElementById('c2Season').checked,
     c3Cluster: document.getElementById('c3Cluster').checked
@@ -1412,41 +1748,73 @@ function runAutoScheduleFromUI() {
   toast('✨ 350개소 스마트 자동배치가 완료되었습니다.');
 }
 
+// Team & Preferred Region UI
 function renderTeamConfig() {
   const days = ['','월','화','수','목','금'];
+  const regOpts = ALL_REGION_OPTIONS.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+
   document.getElementById('teamConfigList').innerHTML = state.teams.map((t, idx) => `
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px;background:#f8fafc;border-radius:7px;margin-bottom:6px;">
-      <input type="text" value="${esc(t.name)}" style="width:100px" onchange="state.teams[${idx}].name=this.value" />
-      <span>가중치</span><input type="number" value="${t.weight}" style="width:60px" onchange="state.teams[${idx}].weight=Number(this.value)||100" />%
-      <span style="margin-left:6px;">불가요일:</span>
-      ${[1,2,3,4,5].map(d=>`<label style="min-width:auto;font-weight:500;"><input type="checkbox" ${t.offDays.includes(d)?'checked':''} onchange="toggleTeamOff(${idx},${d},this.checked)" />${days[d]}</label>`).join('')}
-      ${state.teams.length > 1 ? `<button class="danger" style="margin-left:auto;padding:3px 7px;" onclick="deleteTeam(${idx})">삭제</button>` : ''}
+    <div style="padding:9px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;margin-bottom:7px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+        <input type="text" value="${esc(t.name)}" style="width:96px;font-weight:700;" onchange="state.teams[${idx}].name=this.value" />
+        <span>가중치</span><input type="number" value="${t.weight}" style="width:56px" onchange="state.teams[${idx}].weight=Number(this.value)||100" />%
+        <span style="margin-left:4px;">불가요일:</span>
+        ${[1,2,3,4,5].map(d=>`<label style="min-width:auto;font-weight:500;"><input type="checkbox" ${t.offDays.includes(d)?'checked':''} onchange="toggleTeamOff(${idx},${d},this.checked)" />${days[d]}</label>`).join('')}
+        ${state.teams.length > 1 ? `<button class="danger" style="margin-left:auto;padding:3px 7px;" onclick="deleteTeam(${idx})">삭제</button>` : ''}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px;padding-top:7px;border-top:1px dashed #cbd5e1;">
+        <span style="font-size:11px;font-weight:700;color:#15803d;">📍 집근처 선호지역:</span>
+        <select id="prefSel_${idx}" style="width:145px;font-size:11px;">${regOpts}</select>
+        <button style="padding:3px 7px;font-size:11px;" onclick="addPrefRegion(${idx})">+ 추가</button>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;">
+          ${(t.prefRegions||[]).map((r, rIdx) => `<span class="pref-chip">${esc(r)}<button onclick="removePrefRegion(${idx},${rIdx})">×</button></span>`).join('') || '<span style="font-size:11px;color:var(--muted);">지정 없음 (전국 균등 배정)</span>'}
+        </div>
+      </div>
     </div>
   `).join('');
 }
 
+function addPrefRegion(idx) {
+  const val = document.getElementById('prefSel_'+idx).value;
+  if (!val) return;
+  if (!state.teams[idx].prefRegions) state.teams[idx].prefRegions = [];
+  if (!state.teams[idx].prefRegions.includes(val)) state.teams[idx].prefRegions.push(val);
+  renderTeamConfig();
+}
+function removePrefRegion(idx, rIdx) { state.teams[idx].prefRegions.splice(rIdx, 1); renderTeamConfig(); }
 function toggleTeamOff(idx, d, checked) {
   const arr = state.teams[idx].offDays;
   if (checked && !arr.includes(d)) arr.push(d);
   if (!checked) state.teams[idx].offDays = arr.filter(x=>x!==d);
 }
-
 function addTeam() {
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const nextChar = letters[state.teams.length] || String(state.teams.length+1);
-  state.teams.push({ id: nextChar, name: `취약 ${nextChar}조`, weight: 100, offDays: [] });
+  state.teams.push({ id: nextChar, name: `취약 ${nextChar}조`, weight: 100, offDays: [], prefRegions: [] });
+  renderTeamConfig();
+}
+function deleteTeam(idx) {
+  const t = state.teams[idx];
+  if (!confirm(`${t.name}을(를) 삭제하시겠습니까?`)) return;
+  pushUndo();
+  Object.keys(curSeason().assignments).forEach(fid => { if (curSeason().assignments[fid].teamId === t.id) delete curSeason().assignments[fid]; });
+  state.teams.splice(idx, 1);
   renderTeamConfig();
 }
 
-function deleteTeam(idx) {
-  const t = state.teams[idx];
-  if (!confirm(`${t.name}을(를) 삭제하시겠습니까? 해당 조에 배정된 시설은 미배정으로 전환됩니다.`)) return;
-  pushUndo();
-  Object.keys(curSeason().assignments).forEach(fid => {
-    if (curSeason().assignments[fid].teamId === t.id) delete curSeason().assignments[fid];
-  });
-  state.teams.splice(idx, 1);
-  renderTeamConfig();
+function load2027Holidays() {
+  document.getElementById('cfgBlockedDates').value = HOLIDAYS_2027.join(',');
+  previewSandwich();
+  toast('📅 2027년 법정공휴일이 입력되었습니다.');
+}
+
+function previewSandwich() {
+  const raw = document.getElementById('cfgBlockedDates').value.split(',').map(s=>s.trim()).filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s));
+  const mode = document.getElementById('cfgSandwichMode').value;
+  const extra = [...getSandwichBlockedSet(raw, mode)].sort();
+  document.getElementById('sandwichPreview').innerHTML = mode === 'none'
+    ? '샌드위치 자동 회피가 꺼져 있습니다. 입력한 공휴일만 제외됩니다.'
+    : (extra.length ? `<b>🥪 자동 추가 회피일 (${extra.length}일):</b> ${extra.join(', ')}` : '현재 입력된 공휴일 기준으로 추가 회피되는 샌드위치 평일이 없습니다.');
 }
 
 function loadNationalSample() {
@@ -1454,17 +1822,59 @@ function loadNationalSample() {
   document.getElementById('natInput').value = `${y}-02-04, 올림픽공원 체조경기장(KSPO DOME)\n${y}-02-11, 미사경정공원\n${y}-02-18, 광명스피돔\n${y}-03-04, 올림픽수영장\n${y}-03-11, 핸드볼경기장`;
 }
 
-function saveTeamAndNatConfig() {
+function saveTeamAndNatConfig(reschedule) {
   pushUndo();
   state.blockedDates = document.getElementById('cfgBlockedDates').value.split(',').map(s=>s.trim()).filter(Boolean);
+  state.sandwichMode = document.getElementById('cfgSandwichMode').value;
   const lines = document.getElementById('natInput').value.split('\n').map(s=>s.trim()).filter(Boolean);
   curSeason().national = lines.map(l => {
     const [d, ...rest] = l.split(',');
     return { date: (d||'').trim(), name: rest.join(',').trim() };
   }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.name);
-  addLog('조편성/국가조', `취약 ${state.teams.length}개조, 국가조 ${curSeason().national.length}건 저장`);
+  addLog('조편성/연휴설정', `취약 ${state.teams.length}개조, 샌드위치:${state.sandwichMode}, 국가조 ${curSeason().national.length}건`);
+  if (reschedule) autoSchedule(state.season, state.concepts);
   saveState(); closeModal('settingsModal'); renderAll();
-  toast('💾 조 편성 및 국가조 일정이 저장되었습니다.');
+  toast(reschedule ? '✨ 조 편성·선호지역·샌드위치 반영하여 재배치 완료!' : '💾 설정이 저장되었습니다.');
+}
+
+// Outsource Config
+function readOutInputs() {
+  return {
+    enabled: document.getElementById('outEnabled').checked,
+    startDate: document.getElementById('outStartDate').value || curSeason().outsource.startDate,
+    teamCount: Number(document.getElementById('outTeamCount').value) || 8,
+    effort: parseFloat(document.getElementById('outEffort').value) || 0.5,
+    incArea: document.getElementById('outIncArea').checked,
+    areaTh: Number(document.getElementById('outAreaTh').value) || 30000,
+    incPro: document.getElementById('outIncPro').checked,
+    endDate: curSeason().outsource.endDate || ''
+  };
+}
+
+function previewOutsource() {
+  const cfg = readOutInputs();
+  if (!cfg.enabled) {
+    document.getElementById('outPreviewBox').innerHTML = '<b>용역 합동 운영이 꺼져 있습니다.</b> 350개소 전체를 자체점검으로 배치합니다.';
+    return;
+  }
+  const targets = RAW_FACILITIES.filter(f => isOutsourceTarget(f, cfg));
+  const sim = simulateSchedule(state.season, state.concepts, curSeason().startDate, cfg);
+  document.getElementById('outPreviewBox').innerHTML = `
+    <div><b>추출된 용역 대상:</b> <b style="color:#6d28d9;font-size:15px;">${targets.length}개소</b> (자체점검 잔여 ${350 - targets.length}개소)</div>
+    <div style="margin-top:4px;font-size:12px;">
+      • 예상 용역 기간: <b>${cfg.startDate} ~ ${sim.outEndDate || '-'}</b> (${cfg.teamCount}개조 × ${cfg.effort}일 기준)<br>
+      • 용역 종료 후 <b>다음 영업일부터 기존 취약조 자체점검 자동 복귀</b> → 전체 예상 마감 <b>${sim.lastDate}</b>
+    </div>
+  `;
+}
+
+function saveOutsourceConfig(reschedule) {
+  pushUndo();
+  curSeason().outsource = readOutInputs();
+  addLog('용역설정변경', `활성:${curSeason().outsource.enabled?'ON':'OFF'}, 시작:${curSeason().outsource.startDate}, ${curSeason().outsource.teamCount}개조`);
+  if (reschedule) autoSchedule(state.season, state.concepts);
+  saveState(); closeModal('settingsModal'); renderAll();
+  toast(reschedule ? '🤝 용역 일정 반영하여 3단계 자동배치 완료!' : '💾 용역 설정이 저장되었습니다.');
 }
 
 // EXCEL (.xlsx) EXPORT
@@ -1472,30 +1882,30 @@ function exportExcel() {
   if (typeof XLSX === 'undefined') { toast('❌ 엑셀 라이브러리를 불러오지 못했습니다.'); return; }
   const wb = XLSX.utils.book_new();
   const sd = curSeason();
+  const allTeams = [...state.teams, ...getOutsourceTeams(sd.outsource)];
 
-  // 1. Monthly Schedule Sheet
-  const rows = [['날짜','요일','점검조','시설명','시도','시군구','공수(일)','상태','인수인계 메모']];
+  const rows = [['날짜','요일','점검유형','점검조','시설명','구분','시도','시군구','공수(일)','상태','인수인계 메모']];
   const allEntries = [];
-  sd.national.forEach(n => allEntries.push({ date:n.date, team:'국가조(잠금)', name:n.name, sido:'국가', sigungu:'-', eff:'-', st:'확정', note:'' }));
+  sd.national.forEach(n => allEntries.push({ date:n.date, type:'국가', team:'국가조(잠금)', name:n.name, cat:'국가', sido:'국가', sigungu:'-', eff:'-', st:'확정', note:'' }));
   Object.entries(sd.assignments).forEach(([fidStr, a]) => {
     const f = RAW_FACILITIES.find(x=>x.id===Number(fidStr));
-    const t = state.teams.find(x=>x.id===a.teamId);
-    allEntries.push({ date:a.date, team:t?t.name:a.teamId, name:f.name, sido:f.sido, sigungu:f.sigungu, eff:getEffort(f.id), st:sd.statuses[f.id]||'초안', note:state.masterNotes[f.id]||'' });
+    const t = allTeams.find(x=>x.id===a.teamId);
+    allEntries.push({ date:a.date, type:a.isOutsource?'용역합동':'자체점검', team:t?t.name:a.teamId, name:f.name, cat:f.cat, sido:f.sido, sigungu:f.sigungu, eff:getEffort(f.id,a.isOutsource), st:sd.statuses[f.id]||'초안', note:state.masterNotes[f.id]||'' });
   });
   allEntries.sort((a,b)=>a.date.localeCompare(b.date)||a.team.localeCompare(b.team));
   const dows = ['일','월','화','수','목','금','토'];
-  allEntries.forEach(e => rows.push([e.date, dows[getDow(e.date)], e.team, e.name, e.sido, e.sigungu, e.eff, e.st, e.note]));
+  allEntries.forEach(e => rows.push([e.date, dows[getDow(e.date)], e.type, e.team, e.name, e.cat, e.sido, e.sigungu, e.eff, e.st, e.note]));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), `${state.season}_점검일정`);
 
-  // 2. All 350 Facilities Sheet
-  const fRows = [['연번','구분','종목','시도','시군구','시설명','주소','연면적(㎡)','실측공수(일)','배정조','배정일','상태','인수인계메모']];
+  const fRows = [['연번','구분','점검유형','종목','시도','시군구','시설명','주소','연면적(㎡)','실측공수(일)','배정조','배정일','상태','인수인계메모']];
   RAW_FACILITIES.forEach(f => {
     const a = sd.assignments[f.id];
-    fRows.push([f.id, f.cat, f.sport, f.sido, f.sigungu, f.name, f.addr, f.area, getEffort(f.id), a?a.teamId:'미배정', a?a.date:'', sd.statuses[f.id]||'초안', state.masterNotes[f.id]||'']);
+    const isOut = isOutsourceTarget(f, sd.outsource);
+    fRows.push([f.id, f.cat, isOut?'용역합동':'자체점검', f.sport, f.sido, f.sigungu, f.name, f.addr, f.area, getEffort(f.id,isOut), a?a.teamId:'미배정', a?a.date:'', sd.statuses[f.id]||'초안', state.masterNotes[f.id]||'']);
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fRows), '취약350개소_현황');
 
-  XLSX.writeFile(wb, `KSPO_취약체육시설_${state.season}_점검일정.xlsx`);
+  XLSX.writeFile(wb, `KSPO_취약체육시설_${state.season}_점검일정_v9.xlsx`);
   toast('📥 엑셀(.xlsx) 파일이 다운로드되었습니다.');
 }
 
@@ -1504,7 +1914,7 @@ function exportJSON() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `KSPO_안전점검백업_${state.season}.json`;
+  a.download = `KSPO_안전점검백업_${state.season}_v9.json`;
   a.click();
   toast('💾 백업 JSON 파일이 저장되었습니다.');
 }
@@ -1513,10 +1923,8 @@ function importJSON(e) {
   if (!file) return;
   const r = new FileReader();
   r.onload = () => {
-    try {
-      state = JSON.parse(r.result);
-      saveState(); renderAll(); toast('📂 백업 데이터를 복원했습니다.');
-    } catch(err){ toast('❌ 올바른 JSON 백업 파일이 아닙니다.'); }
+    try { state = JSON.parse(r.result); saveState(); renderAll(); toast('📂 백업 데이터를 복원했습니다.'); }
+    catch(err){ toast('❌ 올바른 JSON 백업 파일이 아닙니다.'); }
   };
   r.readAsText(file);
 }
@@ -1527,9 +1935,7 @@ function switchTab(name, btn) {
   if (btn) btn.classList.add('active');
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.getElementById('panel-'+name).classList.add('active');
-  if (name === 'map') {
-    setTimeout(() => { initMap(); if (mapEngine==='leaflet') leafletMap.invalidateSize(); }, 100);
-  }
+  if (name === 'map') setTimeout(() => { initMap(); if (mapEngine==='leaflet') leafletMap.invalidateSize(); }, 100);
   if (name === 'ana') renderAnalytics();
   if (name === 'log') renderLogs();
 }
@@ -1552,7 +1958,6 @@ function renderAll() {
   renderLogs();
 }
 
-// Events
 document.getElementById('seasonSel').addEventListener('change', e => {
   state.season = e.target.value;
   if (Object.keys(curSeason().assignments).length === 0) autoSchedule(state.season, state.concepts);
