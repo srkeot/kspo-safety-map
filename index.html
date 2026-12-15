@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.5 용역카드통일·다중비교슬롯)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.6 조별출장요일우선·D조개선)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -277,7 +277,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v10.5 용역카드통일·다중비교슬롯</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v10.6 조별출장요일우선·D조개선</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -1195,12 +1195,13 @@ function getBlockReason(dateStr, team, concepts, sandwichSet, isProvincial, allo
   const sSet = sandwichSet || getSandwichBlockedSet();
   if (sSet.has(dateStr)) return '🥪 샌드위치 회피';
   if (team && team.offDays && team.offDays.includes(dow)) return '조 불가요일';
-  const teamAllowsFriProv = !!(team && !team.isOut && team.provDays && team.provDays.includes(5));
-  if (concepts.c1Fri && dow === 5) {
-    if (!(isProvincial && teamAllowsFriProv)) return '금요일 내근';
-  }
-  if (!isProvincial && team && !team.isOut && team.metroDays && team.metroDays.length > 0 && !team.metroDays.includes(dow)) {
-    return '수도권 불가요일';
+  const hasCustomMetro = !!(team && !team.isOut && Array.isArray(team.metroDays) && team.metroDays.length > 0);
+  const hasCustomProv  = !!(team && !team.isOut && Array.isArray(team.provDays) && team.provDays.length > 0);
+  const teamAllowsFri = (hasCustomMetro && team.metroDays.includes(5)) || (hasCustomProv && team.provDays.includes(5));
+  if (concepts.c1Fri && dow === 5 && !teamAllowsFri) return '금요일 내근';
+  if (typeof isProvincial === 'boolean') {
+    if (isProvincial && hasCustomProv && !team.provDays.includes(dow)) return '지방 불가요일';
+    if (!isProvincial && hasCustomMetro && !team.metroDays.includes(dow)) return '수도권 불가요일';
   }
   return '';
 }
@@ -1212,10 +1213,14 @@ function isDateBlockedForTeam(dateStr, team, concepts, sandwichSet, isProvincial
   const sSet = sandwichSet || getSandwichBlockedSet();
   if (sSet.has(dateStr)) return true;
   if (team && team.offDays && team.offDays.includes(dow)) return true;
-  const teamAllowsFriProv = !!(team && !team.isOut && team.provDays && team.provDays.includes(5));
-  if (concepts.c1Fri && dow === 5 && !(isProvincial && teamAllowsFriProv)) return true;
-  if (isProvincial && team && !team.isOut && team.provDays && team.provDays.length > 0 && !team.provDays.includes(dow)) return true;
-  if (!isProvincial && team && !team.isOut && team.metroDays && team.metroDays.length > 0 && !team.metroDays.includes(dow)) return true;
+  const hasCustomMetro = !!(team && !team.isOut && Array.isArray(team.metroDays) && team.metroDays.length > 0);
+  const hasCustomProv  = !!(team && !team.isOut && Array.isArray(team.provDays) && team.provDays.length > 0);
+  const teamAllowsFri = isProvincial
+    ? (hasCustomProv && team.provDays.includes(5))
+    : (hasCustomMetro && team.metroDays.includes(5));
+  if (concepts.c1Fri && dow === 5 && !teamAllowsFri) return true;
+  if (isProvincial && hasCustomProv && !team.provDays.includes(dow)) return true;
+  if (!isProvincial && hasCustomMetro && !team.metroDays.includes(dow)) return true;
   return false;
 }
 
@@ -1398,8 +1403,8 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
 
     const canPlace2Day = (d, tmpLoad) => {
       const d2 = addDays(d, 1);
-      if (isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) || isMonBlocked(d)) return false;
-      if (isDateBlockedForTeam(d2, team, concepts, sandwichSet, isProv) || isMonBlocked(d2)) return false;
+      if (isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) || isMonBlocked(d, team, isProv)) return false;
+      if (isDateBlockedForTeam(d2, team, concepts, sandwichSet, isProv) || isMonBlocked(d2, team, isProv)) return false;
       if (!isOutPhase && outBlockEnd && d2 >= outBlockStart && d2 <= outBlockEnd) return false;
       return (tmpLoad[d] || 0) === 0 && (tmpLoad[d2] || 0) === 0;
     };
@@ -1407,7 +1412,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     // Case 1: Single-day atomic fit
     if (totalDays <= 1.05 && !items.some(x => x.days >= 2.0)) {
       for (const d of availDates) {
-        if (isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) || isMonBlocked(d)) continue;
+        if (isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) || isMonBlocked(d, team, isProv)) continue;
         const u = pLoad[team.id][d] || 0;
         const mKey = d.slice(0, 7);
         const curProvM = (pProvMonthCnt?.[team.id]?.[mKey]) || 0;
@@ -1415,12 +1420,13 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
         const addsNewProvTrip = isProv && !pDayLoc[team.id]?.[d];
         if (addsNewProvTrip && curProvM >= capProvM) continue;
         if (u + totalDays <= 1.05 && sameDayCompatible(d) && fridayProvOk(d)) {
+          const wasEmptyDay = !pDayLoc[team.id]?.[d];
           items.forEach(f => {
             pAssigns[f.id] = { teamId: team.id, date: d, isOutsource: isOutPhase };
           });
           pLoad[team.id][d] = +(u + totalDays).toFixed(2);
           pDayLoc[team.id][d] = { lat: bundle.lat, lng: bundle.lng, sido: bundle.sido };
-          if (!isOutPhase && isProv && !pDayLoc[team.id]?.[d] && pProvMonthCnt?.[team.id]) {
+          if (!isOutPhase && isProv && wasEmptyDay && pProvMonthCnt?.[team.id]) {
             const mk = d.slice(0, 7);
             pProvMonthCnt[team.id][mk] = (pProvMonthCnt[team.id][mk] || 0) + 1;
           }
@@ -1432,7 +1438,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     }
 
     // Case 2: Multi-day complex bundle
-    const teamDates = availDates.filter(d => !isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) && !isMonBlocked(d));
+    const teamDates = availDates.filter(d => !isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) && !isMonBlocked(d, team, isProv));
     for (let startIdx = 0; startIdx < teamDates.length; startIdx++) {
       const tmpLoad = { ...(pLoad[team.id] || {}) };
       const placedMap = [];
@@ -1508,8 +1514,16 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     const pProvMonthCnt = {};
     teams.forEach(t => { pProvMonthCnt[t.id] = {}; });
 
-    const isMonBlocked = (d) => concepts.c1MonSoft && getDow(d) === 1 && !allowedMondaysSet.has(d);
-    const isOutMonBlocked = (d) => (outCfg.allowMon === false) && isMonBlocked(d);
+    const isMonBlocked = (d, team, isProv) => {
+      if (!concepts.c1MonSoft || getDow(d) !== 1) return false;
+      if (allowedMondaysSet.has(d)) return false;
+      if (team && !team.isOut) {
+        if (isProv && Array.isArray(team.provDays) && team.provDays.includes(1)) return false;
+        if (!isProv && Array.isArray(team.metroDays) && team.metroDays.includes(1)) return false;
+      }
+      return true;
+    };
+    const isOutMonBlocked = (d) => (outCfg.allowMon === false) && concepts.c1MonSoft && getDow(d) === 1 && !allowedMondaysSet.has(d);
 
     // PHASE 2: Outsource window (balanced across teams to avoid 1-3조 tail concentration)
     if (outCfg.enabled && outBundles.length > 0) {
@@ -1556,8 +1570,9 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     }
 
     // PHASE 1 & 3: Mainland Self-inspection (exclude Outsource window & Jeju week)
+    const anyTeamAllowsMon = teams.some(t => (Array.isArray(t.metroDays) && t.metroDays.includes(1)) || (Array.isArray(t.provDays) && t.provDays.includes(1)));
     const selfDates = allCandDates.filter(d => {
-      if (isMonBlocked(d)) return false;
+      if (!anyTeamAllowsMon && isMonBlocked(d)) return false;
       if (outCfg.enabled && pOutEnd && d >= outCfg.startDate && d <= pOutEnd) return false;
       if (jMon && d >= jMon && d <= jFri) return false;
       return true;
@@ -1572,9 +1587,9 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
         const nB = pTotal[bTeam.id] / (bTeam.weight || 100);
         const prefA = matchesPref(rep, a) && (nA - minNorm < 3.2) ? -0.45 : 0;
         const prefB = matchesPref(rep, bTeam) && (nB - minNorm < 3.2) ? -0.45 : 0;
-        // Support team (e.g. D조 내근병행): prioritize A/B/C for non-preferred provincial trips
-        const supPenA = (a.isSupport && isProvB && !matchesPref(rep, a)) ? 5.0 : 0;
-        const supPenB = (bTeam.isSupport && isProvB && !matchesPref(rep, bTeam)) ? 5.0 : 0;
+        // Support team (e.g. D조 내근병행): slight preference to A/B/C for provincial trips, but still assign D조 up to its weight & monthly cap
+        const supPenA = (a.isSupport && isProvB && !matchesPref(rep, a)) ? 0.35 : 0;
+        const supPenB = (bTeam.isSupport && isProvB && !matchesPref(rep, bTeam)) ? 0.35 : 0;
         return (nA + prefA + supPenA) - (nB + prefB + supPenB);
       });
 
