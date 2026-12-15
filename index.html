@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.3 10대고도화)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.4 세트·대체·지역표기)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -255,6 +255,9 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 .set-group-hdr:active{cursor:grabbing;}
 @media print { .drag-float-bar { display: none !important; } }
 
+
+.tag-loc{font-size:9px;padding:0 4px;border-radius:3px;font-weight:700;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;flex-shrink:0;margin-left:auto;}
+
 </style>
 </head>
 <body>
@@ -274,7 +277,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v10.3 10대고도화</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v10.4 세트·대체·지역표기</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -313,6 +316,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
       <div class="toolbar-group">
         <input id="calSearch" type="text" placeholder="🔍 시설명·지역 검색 하이라이트..." style="width:200px" oninput="renderCalendar()" />
         <button id="catTagBtn" onclick="toggleCatTags()" title="신규·재지정·프로·추천 구분 태그 표시/숨기기">🏷️ 구분 표시: ON</button>
+        <button id="locTagBtn" onclick="toggleLocTags()" title="시설명 끝쪽 지역 위치 표시/숨기기">📍 지역 표시: ON</button>
         <button id="viewModeBtn" onclick="toggleCalMode()">📋 시설명 보기</button>
         <button onclick="openCustomSetManager()" style="background:#fffbeb;border-color:#fcd34d;color:#92400e;">🏢 복합세트 관리</button>
         <button onclick="openShiftModal()" style="background:#f0f9ff;border-color:#7dd3fc;color:#0369a1;">⏩ 일정 밀기·당기기</button>
@@ -819,6 +823,17 @@ function toggleCatTags() {
   const btn = document.getElementById('catTagBtn');
   if (btn) btn.textContent = showCatTags ? '🏷️ 구분 표시: ON' : '🏷️ 구분 표시: OFF';
   renderCalendar();
+}
+let showLocTags = true;
+function toggleLocTags() {
+  showLocTags = !showLocTags;
+  const btn = document.getElementById('locTagBtn');
+  if (btn) btn.textContent = showLocTags ? '📍 지역 표시: ON' : '📍 지역 표시: OFF';
+  renderCalendar();
+}
+function shortLocLabel(f) {
+  const sg = String(f.sigungu || '').replace(/(시|군|구)$/, '');
+  return `${f.sido} ${sg}`.trim();
 }
 let selectedSido = '전체';
 let selectedCat = '전체';
@@ -2000,6 +2015,7 @@ function renderOnePill(it, sd, q, team, insideBox) {
     ${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}
     ${setBadge}
     <span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
+    ${showLocTags ? `<span class="tag-loc">${esc(shortLocLabel(f))}</span>` : ''}
   </div>`;
 }
 
@@ -2424,9 +2440,13 @@ function openFacModal(fid) {
       <b style="font-size:12px;">🔄 펑크 시 인근 대체시설 추천 Top 5</b>
       <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;">
         ${nearby.map(n=>`
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;background:#f8fafc;border-radius:6px;font-size:11px;">
-            <span><b>${esc(n.name)}</b> (${n.dist.toFixed(1)}km · ${getEffort(n.id)}일 · ${n.assigned?'배정됨':'미배정'})</span>
-            ${a ? `<button onclick="swapFacility(${fid},${n.id})" style="padding:3px 7px;font-size:11px;">이 시설로 대체</button>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;background:#f8fafc;border-radius:6px;font-size:11px;gap:6px;">
+            <span style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+              <span class="tag-cat cat-${esc(n.cat==='추천'?'신규':n.cat)}">${esc(n.cat==='추천'?'신규':n.cat)}</span>
+              ${isOutsourceTarget(n, sd.outsource) ? '<span class="tag-mini tag-out">용역</span>' : '<span class="tag-mini" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">자체</span>'}
+              <b>${esc(n.name)}</b> <span style="color:var(--muted);">(${n.dist.toFixed(1)}km · ${getEffort(n.id, isOutsourceTarget(n, sd.outsource))}일 · ${n.assigned?'배정됨':'미배정'})</span>
+            </span>
+            ${a ? `<button onclick="swapFacility(${fid},${n.id})" style="padding:3px 7px;font-size:11px;flex-shrink:0;">이 시설로 대체</button>` : ''}
           </div>
         `).join('')}
       </div>
@@ -2981,11 +3001,12 @@ function openCustomSetManager(preselectFid) {
     <div class="card" style="padding:10px 12px;margin-bottom:12px;">
       <b style="font-size:12.5px;">➕ 새 수동 세트 만들기</b>
       <div class="form-row" style="margin-top:8px;">
-        <input id="csNewName" type="text" placeholder="세트 이름 (예: 수원종합운동장 묶음)" style="flex:1;min-width:180px;" value="${preFac ? esc(preFac.sigungu + ' 수동세트') : ''}" />
+        <input id="csNewName" type="text" placeholder="세트 이름 (예: 수원종합운동장 묶음)" style="flex:1;min-width:160px;" value="${preFac ? esc(preFac.sigungu + ' 수동세트') : ''}" />
         <select id="csFilterSido" onchange="renderCustomSetCandList(${preselectFid||0})">
           ${[...new Set(RAW_FACILITIES.map(f=>f.sido))].map(s => `<option value="${s}" ${s===defaultSido?'selected':''}>${s}</option>`).join('')}
         </select>
-        <input id="csSearchFac" type="text" placeholder="시설명 검색..." style="width:140px;" oninput="renderCustomSetCandList(${preselectFid||0})" />
+        <input id="csSearchFac" type="text" placeholder="시설명 검색..." style="width:120px;" oninput="renderCustomSetCandList(${preselectFid||0})" />
+        <label style="min-width:auto;font-size:11px;font-weight:700;color:#475569;cursor:pointer;"><input type="checkbox" id="csShowGrouped" onchange="renderCustomSetCandList(${preselectFid||0})" /> 기존 세트 포함 보기</label>
       </div>
       <div id="csCandList" style="max-height:170px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px;background:#f8fafc;margin-bottom:8px;"></div>
       <div style="display:flex;justify-content:flex-end;">
@@ -3032,13 +3053,23 @@ function openCustomSetManager(preselectFid) {
 function renderCustomSetCandList(preselectFid) {
   const sido = document.getElementById('csFilterSido')?.value || '서울';
   const q = (document.getElementById('csSearchFac')?.value || '').trim().toLowerCase();
-  const list = RAW_FACILITIES.filter(f => f.sido === sido && (!q || f.name.toLowerCase().includes(q) || f.sigungu.includes(q)));
-  document.getElementById('csCandList').innerHTML = list.map(f => `
+  const showGrouped = !!document.getElementById('csShowGrouped')?.checked;
+  const cMeta = getComplexMeta();
+  const list = RAW_FACILITIES.filter(f => {
+    if (f.sido !== sido) return false;
+    if (q && !f.name.toLowerCase().includes(q) && !f.sigungu.includes(q)) return false;
+    if (!showGrouped && cMeta[f.id] && f.id !== preselectFid) return false;
+    return true;
+  });
+  document.getElementById('csCandList').innerHTML = list.length ? list.map(f => {
+    const cm = cMeta[f.id];
+    const dispCat = f.cat === '추천' ? '신규' : f.cat;
+    return `
     <label style="display:flex;align-items:center;gap:6px;padding:3px 4px;font-size:11.5px;cursor:pointer;">
       <input type="checkbox" class="cs-fac-chk" value="${f.id}" ${f.id===preselectFid?'checked':''} />
-      <span><b>[${esc(f.sigungu)}]</b> ${esc(f.name)} <span style="color:var(--muted);">(${esc(f.cat)} · ${getEffort(f.id)}일)</span></span>
+      <span><b>[${esc(f.sigungu)}]</b> <span class="tag-cat cat-${esc(dispCat)}">${esc(dispCat)}</span> ${esc(f.name)} ${cm ? `<span class="tag-mini" style="background:${cm.color}22;color:${cm.color};">${esc(cm.label||cm.gid)}</span>` : ''} <span style="color:var(--muted);">(${getEffort(f.id)}일)</span></span>
     </label>
-  `).join('');
+  `;}).join('') : '<div style="font-size:11.5px;color:var(--muted);padding:8px;">조건에 맞는 미묶음 시설이 없습니다. (기존 세트 시설을 보려면 위 체크박스를 켜세요)</div>';
 }
 
 function createCustomSetFromUI() {
