@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.4 세트·대체·지역표기)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.5 용역카드통일·다중비교슬롯)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -199,7 +199,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 
 .set-group-box{border:1.5px solid #cbd5e1;border-left:4px solid #f59e0b;border-radius:6px;padding:3px 4px 1px 4px;margin-bottom:4px;background:#fffbeb;transition:.15s;}
 .set-group-hdr{font-size:9.5px;font-weight:800;margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;}
-.fac-pill.set-hl, .set-group-box.set-hl{outline:2px solid #2563eb !important;box-shadow:0 0 0 3px rgba(37,99,235,.22) !important;background:#eff6ff !important;transform:translateY(-1px);}
+.fac-pill.set-hl, .out-card.set-hl, .set-group-box.set-hl{outline:2px solid #2563eb !important;box-shadow:0 0 0 3px rgba(37,99,235,.22) !important;background:#eff6ff !important;transform:translateY(-1px);}
 .sup-badge{display:inline-block;background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:99px;margin-top:2px;}
 
 
@@ -277,7 +277,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v10.4 세트·대체·지역표기</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v10.5 용역카드통일·다중비교슬롯</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -873,7 +873,8 @@ function defaultSeasonData(season) {
     statuses: {},    // facId -> '초안'|'협의중'|'공문발송'|'완료'
     national: [],
     logs: [],
-    savedCompare: null // { savedAt, label, assignments, outEndDate }
+    savedCompare: null,
+    compareSlots: [] // [{ id, savedAt, label, assignments, outEndDate }]
   };
 }
 
@@ -928,6 +929,9 @@ function loadState() {
         if (!state.seasons[k].pins) state.seasons[k].pins = {};
         if (!state.seasons[k].lockedWeeks) state.seasons[k].lockedWeeks = {};
         if (!('savedCompare' in state.seasons[k])) state.seasons[k].savedCompare = null;
+        if (!Array.isArray(state.seasons[k].compareSlots)) {
+          state.seasons[k].compareSlots = state.seasons[k].savedCompare ? [{ id: Date.now(), ...state.seasons[k].savedCompare }] : [];
+        }
         if (typeof state.seasons[k].outsource.allowMon === 'undefined') state.seasons[k].outsource.allowMon = true;
         if (typeof state.seasons[k].outsource.xl2Day === 'undefined') {
           state.seasons[k].outsource.xl2Day = true;
@@ -1962,8 +1966,8 @@ function renderOnePill(it, sd, q, team, insideBox) {
   const isPinned = !!(sd.pins?.[f.id] || (wkMon && sd.lockedWeeks?.[wkMon]));
   const cm = getComplexMeta()[f.id];
 
-  // Clean 2-line card for Outsource rows (team.isOut) so facility name & 1/2▶ never get clipped!
-  if (team.isOut && !insideBox) {
+  // Clean 2-line card for Outsource rows (team.isOut) unified with regular cards (region tag, '체시법', set hover/box)
+  if (team.isOut) {
     const oCls = [
       'out-card',
       isStaffJoin ? 'staff-join' : (isOutOnly ? 'out-only' : 'staff-join'),
@@ -1972,19 +1976,23 @@ function renderOnePill(it, sd, q, team, insideBox) {
       st==='완료' ? 'done' : ''
     ].join(' ');
     const partLbl = it.part===1 ? '1/2▶' : (it.part===2 ? '◀2/2' : '당일');
-    const roleLbl = isStaffJoin ? '체시법 참여' : (isOutOnly ? '용역단독' : '체시법 투입');
+    const roleLbl = isOutOnly ? '용역단독' : '체시법';
     const roleCls = isOutOnly ? 'tag-only' : 'tag-staff';
-    const setMini = cm ? `<span class="tag-mini set-click" style="background:${cm.color}22;color:${cm.color};border:1px solid ${cm.color}66;" onclick="event.stopPropagation();openSetModal('${cm.gid}')">${cm.gid}</span>` : '';
+    const dispCat = f.cat === '추천' ? '신규' : f.cat;
+    const setMini = (cm && !insideBox) ? `<span class="tag-mini set-click" style="background:${cm.color}22;color:${cm.color};border:1px solid ${cm.color}66;" title="클릭하여 ${cm.gid} 세트 전체 일정 보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')">${cm.gid} ${cm.idx}/${cm.total}</span>` : '';
     const pinMini = isPinned ? `<span class="tag-mini tag-pin">📌</span>` : '';
-    return `<div class="${oCls}" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+roleLbl+')')}">
+    const setStyle = (cm && !insideBox) ? `style="border-left:4px solid ${cm.color};"` : '';
+    const setAttr = (cm && !insideBox) ? `data-set-gid="${cm.gid}" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)"` : '';
+    return `<div class="${oCls}" ${setStyle} ${setAttr} draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+roleLbl+')')}">
       <div class="out-c-top">
         <i class="dot dot-${st}"></i>
-        <span class="out-reg">${esc(f.sido)}</span>
-        ${showCatTags ? `<span class="tag-cat cat-${esc(f.cat==='추천'?'신규':f.cat)}">${esc(f.cat==='추천'?'신규':f.cat)}</span>` : ''}
+        ${showCatTags ? `<span class="tag-cat cat-${esc(dispCat)}">${esc(dispCat)}</span>` : ''}
+        ${pinMini}
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.name)}</span>
+        ${showLocTags ? `<span class="tag-loc">${esc(shortLocLabel(f))}</span>` : ''}
       </div>
       <div class="out-c-sub">
-        <span><span class="tag-mini ${roleCls}">${roleLbl}</span> ${setMini} ${pinMini}</span>
+        <span style="display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;"><span class="tag-mini ${roleCls}">${roleLbl}</span>${setMini}</span>
         <span style="font-weight:800;color:#4c1d95;flex-shrink:0;">${partLbl}</span>
       </div>
     </div>`;
@@ -2000,7 +2008,7 @@ function renderOnePill(it, sd, q, team, insideBox) {
     st==='완료' ? 'done' : ''
   ].join(' ');
   const label = it.part===1 ? `${f.name} [1/2▶]` : (it.part===2 ? `◀ ${f.name} [2/2]` : f.name);
-  const outBadge = isStaffJoin ? '<span class="tag-mini tag-staff">체시법</span>' : (isOutOnly ? '<span class="tag-mini tag-only">용역단독</span>' : (it.isOut ? '<span class="tag-mini tag-out">용역</span>' : ''));
+  const outBadge = isOutOnly ? '<span class="tag-mini tag-only">용역단독</span>' : (it.isOut ? '<span class="tag-mini tag-staff">체시법</span>' : '');
   const setStyle = (cm && !insideBox) ? `style="border-left:4px solid ${cm.color};"` : '';
   const setAttr = (cm && !insideBox) ? `data-set-gid="${cm.gid}" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)"` : '';
   const setBadge = (cm && !insideBox) ? `<span class="tag-mini set-click" style="background:${cm.color}18;color:${cm.color};border:1px solid ${cm.color}66;" title="클릭하여 ${cm.gid} 세트 전체 일정 보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')">${cm.gid} ${cm.idx}/${cm.total}</span>` : '';
@@ -2783,40 +2791,78 @@ function saveCurrentMonthPDF() {
   setTimeout(() => window.print(), 150);
 }
 
+let activeCompareSlotId = 'AUTO';
+
+function ensureCompareSlots(sd) {
+  if (!Array.isArray(sd.compareSlots)) {
+    sd.compareSlots = sd.savedCompare ? [{ id: Date.now(), ...sd.savedCompare }] : [];
+  }
+  return sd.compareSlots;
+}
+
 function saveScheduleForCompare() {
   const sd = curSeason();
-  const label = prompt('비교용 저장안 이름을 입력하세요:', `${state.season} 기준저장안`);
+  const slots = ensureCompareSlots(sd);
+  const label = prompt('새 비교 슬롯 이름을 입력하세요:', `${state.season} 저장안 #${slots.length + 1}`);
   if (label === null) return;
   const now = new Date();
   const ts = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-  sd.savedCompare = {
+  const slot = {
+    id: Date.now(),
     savedAt: ts,
-    label: (label || '').trim() || '저장안',
+    label: (label || '').trim() || `저장안 #${slots.length + 1}`,
     outEndDate: sd.outsource?.endDate || '',
     assignments: JSON.parse(JSON.stringify(sd.assignments || {}))
   };
-  addLog('비교안저장', `${sd.savedCompare.label} (${Object.keys(sd.savedCompare.assignments).length}개소)`);
+  slots.unshift(slot);
+  if (slots.length > 8) slots.pop();
+  sd.savedCompare = slot;
+  activeCompareSlotId = String(slot.id);
+  addLog('비교안저장', `${slot.label} (${Object.keys(slot.assignments).length}개소)`);
   saveState();
   openCompareModal();
-  toast('📸 비교용 일정이 저장되었습니다.');
+  toast(`📸 [${slot.label}] 슬롯에 저장되었습니다.`);
 }
 
-function restoreSavedCompare() {
+function restoreSavedCompare(slotId) {
   const sd = curSeason();
-  if (!sd.savedCompare?.assignments) return;
-  if (!confirm(`[${sd.savedCompare.label}] 저장안으로 현재 일정을 복원하시겠습니까?`)) return;
+  const slots = ensureCompareSlots(sd);
+  const target = slots.find(s => String(s.id) === String(slotId)) || slots[0];
+  if (!target?.assignments) return;
+  if (!confirm(`[${target.label}] (${target.savedAt}) 슬롯의 일정으로 현재 일정을 복원하시겠습니까?`)) return;
   pushUndo();
-  sd.assignments = JSON.parse(JSON.stringify(sd.savedCompare.assignments));
-  if (sd.outsource && sd.savedCompare.outEndDate) sd.outsource.endDate = sd.savedCompare.outEndDate;
-  addLog('비교안복원', `${sd.savedCompare.label} 복원`);
+  sd.assignments = JSON.parse(JSON.stringify(target.assignments));
+  if (sd.outsource && target.outEndDate) sd.outsource.endDate = target.outEndDate;
+  addLog('비교안복원', `${target.label} 복원`);
   saveState(); closeModal('cmpModal'); renderAll();
-  toast('✅ 저장안으로 복원되었습니다.');
+  toast(`✅ [${target.label}] 슬롯 일정으로 복원되었습니다.`);
 }
 
-function openCompareModal() {
+function deleteCompareSlot(slotId) {
   const sd = curSeason();
+  const slots = ensureCompareSlots(sd);
+  const idx = slots.findIndex(s => String(s.id) === String(slotId));
+  if (idx < 0) return;
+  if (!confirm(`[${slots[idx].label}] 슬롯을 삭제하시겠습니까?`)) return;
+  slots.splice(idx, 1);
+  if (String(activeCompareSlotId) === String(slotId)) {
+    activeCompareSlotId = slots.length ? String(slots[0].id) : 'AUTO';
+  }
+  saveState();
+  openCompareModal();
+  toast('🗑️ 저장 슬롯이 삭제되었습니다.');
+}
+
+function openCompareModal(selectSlotId) {
+  const sd = curSeason();
+  const slots = ensureCompareSlots(sd);
+  if (selectSlotId) activeCompareSlotId = String(selectSlotId);
+  if (activeCompareSlotId !== 'AUTO' && !slots.some(s => String(s.id) === String(activeCompareSlotId))) {
+    activeCompareSlotId = slots.length ? String(slots[0].id) : 'AUTO';
+  }
+
   const sim = simulateSchedule(state.season, state.concepts, sd.startDate);
-  const saved = sd.savedCompare;
+  const selectedSlot = activeCompareSlotId !== 'AUTO' ? slots.find(s => String(s.id) === String(activeCompareSlotId)) : null;
 
   const getLastD = (mapObj) => {
     const arr = Object.values(mapObj || {}).map(x => x.date).filter(Boolean).sort();
@@ -2834,12 +2880,12 @@ function openCompareModal() {
 
   const curLast = getLastD(sd.assignments);
   const autoLast = sim.lastDate;
-  const savedLast = saved ? getLastD(saved.assignments) : '-';
+  const targetLast = selectedSlot ? getLastD(selectedSlot.assignments) : autoLast;
 
-  const baseMap = saved ? saved.assignments : sd.assignments;
-  const baseTitle = saved ? `저장안 (${esc(saved.label)} · ${saved.savedAt})` : '현재 일정표';
-  const cmpMap = saved ? sd.assignments : sim.assigns;
-  const cmpTitle = saved ? '현재 일정표' : '자동배치 시뮬레이션안';
+  const baseMap = selectedSlot ? selectedSlot.assignments : sd.assignments;
+  const baseTitle = selectedSlot ? `저장안 (${esc(selectedSlot.label)} · ${selectedSlot.savedAt})` : '현재 일정표';
+  const cmpMap = selectedSlot ? sd.assignments : sim.assigns;
+  const cmpTitle = selectedSlot ? '현재 일정표' : '자동배치 시뮬레이션안';
 
   const diffs = [];
   RAW_FACILITIES.forEach(f => {
@@ -2860,20 +2906,39 @@ function openCompareModal() {
   const tEff2 = getTeamEffMap(cmpMap);
 
   document.getElementById('cmpModalBody').innerHTML = `
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;background:#f8fafc;padding:10px 12px;border-radius:8px;border:1px solid var(--border);">
-      <div style="font-size:12px;">
-        <b>저장 슬롯:</b> ${saved ? `<span style="color:var(--primary);font-weight:800;">${esc(saved.label)}</span> (${saved.savedAt} · ${Object.keys(saved.assignments).length}개소)` : '<span style="color:var(--muted);">아직 저장된 비교안이 없습니다. (현재는 [현재 일정표 vs 자동배치안] 비교 중)</span>'}
+    <div style="background:#f8fafc;padding:10px 12px;border-radius:8px;border:1px solid var(--border);margin-bottom:12px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <b style="font-size:12.5px;">📂 다중 비교 슬롯 (${slots.length}/8개 저장됨)</b>
+        <button class="primary" onclick="saveScheduleForCompare()">📸 현재 일정을 새 슬롯으로 저장</button>
       </div>
-      <div style="display:flex;gap:6px;">
-        <button class="primary" onclick="saveScheduleForCompare()">📸 현재 일정 비교안으로 저장</button>
-        ${saved ? `<button class="ok" onclick="restoreSavedCompare()">↩ 저장안 복원</button>` : ''}
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:6px;background:${activeCompareSlotId==='AUTO'?'#eff6ff':'#fff'};border:1px solid ${activeCompareSlotId==='AUTO'?'#3b82f6':'var(--border)'};font-size:12px;">
+          <label style="cursor:pointer;font-weight:700;display:flex;align-items:center;gap:6px;">
+            <input type="radio" name="cmpSlotSel" ${activeCompareSlotId==='AUTO'?'checked':''} onchange="openCompareModal('AUTO')" />
+            <span>⚡ 자동배치 시뮬레이션안과 비교 (예상 마감: ${autoLast})</span>
+          </label>
+        </div>
+        ${slots.map(s => {
+          const isSel = String(activeCompareSlotId) === String(s.id);
+          return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;background:${isSel?'#eff6ff':'#fff'};border:1px solid ${isSel?'#3b82f6':'var(--border)'};font-size:12px;">
+            <label style="cursor:pointer;font-weight:700;display:flex;align-items:center;gap:6px;">
+              <input type="radio" name="cmpSlotSel" ${isSel?'checked':''} onchange="openCompareModal('${s.id}')" />
+              <span>📌 ${esc(s.label)}</span>
+              <span style="font-weight:500;color:var(--muted);">(${s.savedAt} · ${Object.keys(s.assignments||{}).length}개소 · 마감 ${getLastD(s.assignments)})</span>
+            </label>
+            <div style="display:flex;gap:4px;">
+              <button class="ok" style="padding:3px 8px;font-size:11px;" onclick="restoreSavedCompare('${s.id}')">↩ 이 슬롯 불러오기</button>
+              <button class="danger" style="padding:3px 7px;font-size:11px;" onclick="deleteCompareSlot('${s.id}')">삭제</button>
+            </div>
+          </div>`;
+        }).join('')}
       </div>
     </div>
 
     <div class="grid-4" style="margin-bottom:12px;">
       <div class="stat-box"><div class="lbl">현재 일정 마감</div><div class="val" style="font-size:15px;">${curLast}</div></div>
       <div class="stat-box"><div class="lbl">자동배치 예상 마감</div><div class="val" style="font-size:15px;color:var(--primary);">${autoLast}</div></div>
-      <div class="stat-box"><div class="lbl">저장안 마감</div><div class="val" style="font-size:15px;color:#059669;">${savedLast}</div></div>
+      <div class="stat-box"><div class="lbl">선택 슬롯 마감</div><div class="val" style="font-size:15px;color:#059669;">${targetLast}</div></div>
       <div class="stat-box"><div class="lbl">일정/조 차이 시설</div><div class="val" style="font-size:15px;color:#d97706;">${diffs.length}개소</div></div>
     </div>
 
@@ -2903,7 +2968,7 @@ function openCompareModal() {
             ${diffs.length ? diffs.slice(0, 120).map(d => `
               <tr class="cmp-diff-row" style="cursor:pointer;" onclick="closeModal('cmpModal');openFacModal(${d.f.id})">
                 <td style="text-align:left;font-weight:700;">${esc(d.f.name)}</td>
-                <td><span class="tag-cat cat-${esc(d.f.cat)}">${esc(d.f.cat)}</span></td>
+                <td><span class="tag-cat cat-${esc(d.f.cat==='추천'?'신규':d.f.cat)}">${esc(d.f.cat==='추천'?'신규':d.f.cat)}</span></td>
                 <td>${esc(d.v1)}</td>
                 <td style="font-weight:700;color:var(--primary);">${esc(d.v2)}</td>
               </tr>
