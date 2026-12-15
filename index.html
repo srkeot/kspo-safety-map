@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.2 6대통합개선)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v10.3 10대고도화)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -243,6 +243,18 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
   .fac-pill, .out-card { break-inside: avoid; page-break-inside: avoid; margin-bottom: 2px !important; padding: 2px 4px !important; font-size: 9.5px !important; }
 }
 
+
+.drag-float-bar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:180;background:#0f172a;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.35);display:none;flex-direction:column;gap:7px;max-width:95vw;border:1px solid #334155;}
+.drag-float-bar.active{display:flex;}
+.dfb-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:center;}
+.dfb-pill{padding:4px 10px;border-radius:99px;font-size:11px;font-weight:800;background:#1e293b;color:#e2e8f0;border:1px solid #475569;cursor:pointer;transition:.12s;}
+.dfb-pill:hover,.dfb-pill.drag-hover{background:#2563eb;color:#fff;border-color:#60a5fa;transform:scale(1.05);}
+.m-pill.drag-hover{background:#2563eb !important;color:#fff !important;border-color:#60a5fa !important;box-shadow:0 0 0 3px rgba(37,99,235,.35);}
+.warn-badge-cell{font-size:9.5px;background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 4px;margin-bottom:2px;font-weight:700;display:block;}
+.set-group-hdr{cursor:grab;}
+.set-group-hdr:active{cursor:grabbing;}
+@media print { .drag-float-bar { display: none !important; } }
+
 </style>
 </head>
 <body>
@@ -262,7 +274,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v10.2 6대통합개선</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v10.3 10대고도화</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -302,6 +314,8 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
         <input id="calSearch" type="text" placeholder="🔍 시설명·지역 검색 하이라이트..." style="width:200px" oninput="renderCalendar()" />
         <button id="catTagBtn" onclick="toggleCatTags()" title="신규·재지정·프로·추천 구분 태그 표시/숨기기">🏷️ 구분 표시: ON</button>
         <button id="viewModeBtn" onclick="toggleCalMode()">📋 시설명 보기</button>
+        <button onclick="openCustomSetManager()" style="background:#fffbeb;border-color:#fcd34d;color:#92400e;">🏢 복합세트 관리</button>
+        <button onclick="openShiftModal()" style="background:#f0f9ff;border-color:#7dd3fc;color:#0369a1;">⏩ 일정 밀기·당기기</button>
         <button onclick="openCompareModal()" style="background:#eef2ff;border-color:#a5b4fc;color:#3730a3;">⚖️ 일정 비교</button>
         <button onclick="saveCurrentMonthPDF()" style="background:#ecfdf5;border-color:#6ee7b7;color:#065f46;">📄 현재 월 PDF 저장</button>
         <button style="background:#f0fdf4;border-color:#86efac;color:#166534;" onclick="openPrinciplesModal()">📖 편성원칙 보기</button>
@@ -322,6 +336,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
       <span id="moveBannerTxt"></span>
       <button class="danger" onclick="cancelMoveMode()">✕ 이동 취소</button>
     </div>
+    <div id="validationBanner" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:7px 12px;border-radius:8px;margin-bottom:8px;font-size:11.5px;align-items:center;justify-content:space-between;gap:8px;"></div>
     <div class="cal-wrap" id="calWrap"></div>
     <div class="card" style="margin-top:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -353,9 +368,12 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
           <select id="mapFilterTeam" onchange="renderMapMarkers()"><option value="ALL">전체 조</option></select>
           <select id="mapFilterStatus" onchange="renderMapMarkers()">
             <option value="ALL">전체 상태</option>
+            <option value="UNASSIGNED">⚠️ 미배정만 보기</option>
+            <option value="ASSIGNED">✅ 배정완료만 보기</option>
             <option value="초안">초안</option><option value="협의중">협의중</option>
             <option value="공문발송">공문발송</option><option value="완료">완료</option>
           </select>
+          <label style="font-size:11px;font-weight:700;color:#1d4ed8;display:inline-flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="mapShowRoute" onchange="renderMapMarkers()" /> 🧵 동선 연결선</label>
           <input id="mapSearch" type="text" placeholder="🔍 지도 시설 검색" oninput="renderMapMarkers()" style="width:140px" />
         </div>
       </div>
@@ -658,6 +676,35 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
   </div>
 </div>
 
+
+<!-- FLOATING DRAG HELPER BAR (Items 2 & 3: Cross-Month & Week Jump/Drop) -->
+<div id="dragFloatBar" class="drag-float-bar">
+  <div class="dfb-row" id="dfbMonths"></div>
+  <div class="dfb-row" id="dfbWeeks"></div>
+</div>
+
+<!-- CUSTOM COMPLEX SET MANAGER MODAL (Item 6) -->
+<div class="modal-bg" id="customSetModal">
+  <div class="modal" style="max-width:780px;">
+    <div class="modal-hdr">
+      <h3>🏢 복합시설 세트 수동 생성 · 수정 관리</h3>
+      <button onclick="closeModal('customSetModal')">✕ 닫기</button>
+    </div>
+    <div class="modal-body" id="customSetModalBody"></div>
+  </div>
+</div>
+
+<!-- BULK SHIFT SCHEDULE MODAL (Item 8) -->
+<div class="modal-bg" id="shiftModal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-hdr">
+      <h3>⏩ 일정 단축 이동 (밀기 · 당기기)</h3>
+      <button onclick="closeModal('shiftModal')">✕ 닫기</button>
+    </div>
+    <div class="modal-body" id="shiftModalBody"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -732,8 +779,25 @@ function getComplexMeta(customOutCfg) {
     });
   };
 
-  const selfPool = RAW_FACILITIES.filter(f => !isOutsourceTarget(f, outCfg));
-  const outPool  = RAW_FACILITIES.filter(f => isOutsourceTarget(f, outCfg));
+  const exAuto = (state && state.excludedAutoSetIds) || {};
+  const customAssigned = new Set();
+  if (state && Array.isArray(state.customSets)) {
+    state.customSets.forEach((cs, cIdx) => {
+      const validIds = (cs.facIds || []).filter(id => RAW_FACILITIES.some(f => f.id === id));
+      if (validIds.length >= 2) {
+        const gid = cs.id || ('M' + (cIdx + 1));
+        const col = cs.color || '#0d9488';
+        validIds.forEach((id, i) => {
+          customAssigned.add(id);
+          const f = RAW_FACILITIES.find(x => x.id === id);
+          map[id] = { gid, label: cs.name || gid, idx: i + 1, total: validIds.length, color: col, isOutPool: f ? isOutsourceTarget(f, outCfg) : false, isCustom: true };
+        });
+      }
+    });
+  }
+
+  const selfPool = RAW_FACILITIES.filter(f => !customAssigned.has(f.id) && !exAuto[f.id] && !isOutsourceTarget(f, outCfg));
+  const outPool  = RAW_FACILITIES.filter(f => !customAssigned.has(f.id) && !exAuto[f.id] && isOutsourceTarget(f, outCfg));
   buildPool(selfPool, 'S', paletteSelf, false);
   buildPool(outPool, '용', paletteOut, true);
   return map;
@@ -814,6 +878,8 @@ function defaultState() {
     masterEffort: {},
     masterNotes: {},
     outOverrides: {}, // facId -> 'force_out' | 'force_self'
+    customSets: [], // [{ id, name, color, facIds: [] }]
+    excludedAutoSetIds: {}, // facId -> true (excluded from 150m auto set)
     snapshots: [], // [{id, ts, who, label, season, assignments, outEndDate}]
     seasons: {
       '27상': defaultSeasonData('27상'),
@@ -833,6 +899,8 @@ function loadState() {
       state.teams.forEach(t => { if (!t.prefRegions) t.prefRegions = []; if (!t.metroDays) t.metroDays = (t.id==='D' ? [1,4,5] : [1,2,3,4]); if (!t.provDays) t.provDays = (t.id==='D' ? [4,5] : [1,2,3,4]); if (typeof t.maxProvPerMonth === 'undefined') t.maxProvPerMonth = (t.id==='D' ? 3 : 0); if (typeof t.isSupport === 'undefined') t.isSupport = (t.id === 'D'); });
       if (!state.sandwichMode) state.sandwichMode = 'bridge';
       if (!state.outOverrides) state.outOverrides = {};
+      if (!state.customSets) state.customSets = [];
+      if (!state.excludedAutoSetIds) state.excludedAutoSetIds = {};
       if (typeof state.concepts.c0MetroFirst === 'undefined') state.concepts.c0MetroFirst = true;
       if (typeof state.concepts.c4RegionRelay === 'undefined') state.concepts.c4RegionRelay = true;
       if (typeof state.concepts.cLockConfirmed === 'undefined') state.concepts.cLockConfirmed = true;
@@ -1164,24 +1232,14 @@ function buildOrderedBundles(list, useMetro, useRelay, useGps, useComplexSameTea
     let clusters = [];
 
     if (useComplexSameTeam) {
-      // Connected components within 150m so every same-site complex stays in 1 atomic bundle
+      const cMeta = getComplexMeta();
       const used = new Set();
       for (const f of items) {
         if (used.has(f.id)) continue;
-        const grp = [f];
-        used.add(f.id);
-        let changed = true;
-        while (changed) {
-          changed = false;
-          for (const o of items) {
-            if (used.has(o.id)) continue;
-            if (grp.some(g => haversine(g.lat, g.lng, o.lat, o.lng) <= 0.15)) {
-              grp.push(o);
-              used.add(o.id);
-              changed = true;
-            }
-          }
-        }
+        const cm = cMeta[f.id];
+        const grp = cm ? items.filter(o => !used.has(o.id) && cMeta[o.id]?.gid === cm.gid) : [f];
+        if (!grp.length) grp.push(f);
+        grp.forEach(g => used.add(g.id));
         grp.sort((a,b) => b.days - a.days || a.id - b.id);
         clusters.push({
           lat: f.lat, lng: f.lng,
@@ -1395,9 +1453,18 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
 
       if (ok) {
         placedMap.forEach(({ f, date, endDate }) => {
-          const sDay = (isOutPhase && f.isXL2)
-            ? (outCfg.staffJoinDefault === 'alt' ? ((xlCounterRef.val++ % 2) + 1) : Number(outCfg.staffJoinDefault || 1))
-            : 0;
+          let sDay = 0;
+          if (isOutPhase && f.isXL2) {
+            if (outCfg.staffJoinDefault === 'alt') {
+              sDay = (xlCounterRef.val++ % 2) + 1;
+            } else {
+              sDay = Number(outCfg.staffJoinDefault || 1);
+              // Item 5: If previous 2-day outsource facility on this team ended right before `date`, join Day 1 of this facility (2·3일차 연속 체시법 동선)
+              const prevD = addDays(date, -1);
+              const prevEntry = Object.entries(pAssigns).find(([pid, pa]) => pa.teamId === team.id && pa.isOutsource && getEffort(Number(pid), true) >= 2.0 && addDays(pa.date, 1) === prevD);
+              if (prevEntry && prevEntry[1].staffDay === 2) sDay = 1;
+            }
+          }
           pAssigns[f.id] = { teamId: team.id, date, isOutsource: isOutPhase, ...(sDay ? { staffDay: sDay } : {}) };
           pDayLoc[team.id][date] = { lat: bundle.lat, lng: bundle.lng, sido: bundle.sido };
           if (endDate !== date) pDayLoc[team.id][endDate] = { lat: bundle.lat, lng: bundle.lng, sido: bundle.sido };
@@ -1667,7 +1734,11 @@ function renderCalendar() {
   if (!currentMonth || !months.includes(currentMonth)) currentMonth = months[0];
 
   document.getElementById('monthPills').innerHTML = months.map(m =>
-    `<button class="m-pill ${m===currentMonth?'active':''}" onclick="currentMonth='${m}';renderCalendar()">${m.slice(0,4)}년 ${parseInt(m.slice(5),10)}월</button>`
+    `<button class="m-pill ${m===currentMonth?'active':''}"
+      ondragover="event.preventDefault();this.classList.add('drag-hover');scheduleMonthHoverSwitch('${m}')"
+      ondragleave="this.classList.remove('drag-hover');clearMonthHoverSwitch()"
+      ondrop="onDropToMonthQuick(event,'${m}')"
+      onclick="currentMonth='${m}';renderCalendar()">${m.slice(0,4)}년 ${parseInt(m.slice(5),10)}월</button>`
   ).join('');
 
   const [yr, mo] = currentMonth.split('-').map(Number);
@@ -1766,6 +1837,7 @@ function renderCalendar() {
 
   html += `</tbody></table>`;
   document.getElementById('calWrap').innerHTML = html;
+  renderValidationBanner();
 
   const unassigned = RAW_FACILITIES.filter(f => !sd.assignments[f.id]);
   document.getElementById('unassignedTitle').textContent = `미배정 시설 (${unassigned.length}개소)`;
@@ -1893,7 +1965,7 @@ function renderOnePill(it, sd, q, team, insideBox) {
       <div class="out-c-top">
         <i class="dot dot-${st}"></i>
         <span class="out-reg">${esc(f.sido)}</span>
-        ${showCatTags ? `<span class="tag-cat cat-${esc(f.cat)}">${esc(f.cat)}</span>` : ''}
+        ${showCatTags ? `<span class="tag-cat cat-${esc(f.cat==='추천'?'신규':f.cat)}">${esc(f.cat==='추천'?'신규':f.cat)}</span>` : ''}
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.name)}</span>
       </div>
       <div class="out-c-sub">
@@ -1918,7 +1990,8 @@ function renderOnePill(it, sd, q, team, insideBox) {
   const setAttr = (cm && !insideBox) ? `data-set-gid="${cm.gid}" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)"` : '';
   const setBadge = (cm && !insideBox) ? `<span class="tag-mini set-click" style="background:${cm.color}18;color:${cm.color};border:1px solid ${cm.color}66;" title="클릭하여 ${cm.gid} 세트 전체 일정 보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')">${cm.gid} ${cm.idx}/${cm.total}</span>` : '';
   const pinBadge = isPinned ? '<span class="tag-mini tag-pin" title="일정 고정됨">📌</span>' : '';
-  const catBadge = showCatTags ? `<span class="tag-cat cat-${esc(f.cat)}">${esc(f.cat)}</span>` : '';
+  const dispCat = f.cat === '추천' ? '신규' : f.cat;
+  const catBadge = showCatTags ? `<span class="tag-cat cat-${esc(dispCat)}">${esc(dispCat)}</span>` : '';
   return `<div class="${cls}" ${setStyle} ${setAttr} draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(f.sido+' '+f.sigungu+' · '+f.name+' ('+getEffort(f.id,it.isOut)+'일)')}">
     <i class="dot dot-${st}"></i>
     ${catBadge}
@@ -1956,7 +2029,7 @@ function renderCellPills(items, sd, q, team) {
       });
       if (mates.length >= 2) {
         out += `<div class="set-group-box" data-set-gid="${cm.gid}" style="border-left-color:${cm.color};background:${cm.color}0d;" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)">
-          <div class="set-group-hdr set-click" style="color:${cm.color};" title="클릭하여 ${cm.gid} 세트 전체 일정 보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')"><span>🏢 ${cm.gid} 복합세트 (${mates.length}/${cm.total}) 🔎</span></div>
+          <div class="set-group-hdr set-click" draggable="true" ondragstart="onDragStartSet(event,'${cm.gid}')" style="color:${cm.color};" title="드래그: 세트 통째 이동 · 클릭: 세트 전체 일정 보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')"><span>⠿ 🏢 ${esc(cm.label||cm.gid)} (${mates.length}/${cm.total}) 🔎</span></div>
           ${mates.map(m => renderOnePill(m, sd, q, team, true)).join('')}
         </div>`;
         return;
@@ -1997,14 +2070,173 @@ function onTapCell(teamId, dateStr, isOutRow) {
   onDropCell(fakeEvt, teamId, dateStr, isOutRow);
 }
 
-function onDragStart(e, fid) { e.dataTransfer.setData('text/plain', String(fid)); }
+let activeDragPayload = null;
+let dragHoverTimer = null;
+let dragAutoScrollInterval = null;
+
+function startDragAutoScroll() {
+  stopDragAutoScroll();
+  window.addEventListener('dragover', handleGlobalDragOver);
+  window.addEventListener('dragend', cleanupDragUI);
+  window.addEventListener('drop', cleanupDragUI);
+}
+
+function stopDragAutoScroll() {
+  window.removeEventListener('dragover', handleGlobalDragOver);
+  window.removeEventListener('dragend', cleanupDragUI);
+  window.removeEventListener('drop', cleanupDragUI);
+  if (dragAutoScrollInterval) { clearInterval(dragAutoScrollInterval); dragAutoScrollInterval = null; }
+  if (dragHoverTimer) { clearTimeout(dragHoverTimer); dragHoverTimer = null; }
+}
+
+function handleGlobalDragOver(e) {
+  const y = e.clientY;
+  const h = window.innerHeight;
+  if (y < 95) {
+    window.scrollBy(0, -18);
+  } else if (y > h - 115) {
+    window.scrollBy(0, 18);
+  }
+}
+
+function showDragFloatBar(label) {
+  const bar = document.getElementById('dragFloatBar');
+  if (!bar) return;
+  const months = getAllMonths();
+  document.getElementById('dfbMonths').innerHTML =
+    `<span style="font-size:11px;color:#93c5fd;font-weight:800;">🚚 ${esc(label)} 이동 중 · 월 전환/드롭:</span>` +
+    months.map(m => `<span class="dfb-pill ${m===currentMonth?'active':''}"
+      ondragover="event.preventDefault();this.classList.add('drag-hover');scheduleMonthHoverSwitch('${m}')"
+      ondragleave="this.classList.remove('drag-hover');clearMonthHoverSwitch()"
+      ondrop="onDropToMonthQuick(event,'${m}')">${parseInt(m.slice(5),10)}월</span>`).join('');
+
+  const [yr, mo] = currentMonth.split('-').map(Number);
+  const firstDay = new Date(yr, mo - 1, 1);
+  const lastDay = new Date(yr, mo, 0);
+  const weeks = [];
+  let cur = new Date(firstDay);
+  while (cur.getDay() !== 1) cur.setDate(cur.getDate() - 1);
+  while (cur <= lastDay) {
+    const wk = [];
+    for (let i = 0; i < 5; i++) { const d = new Date(cur); d.setDate(cur.getDate() + i); wk.push(fmtDate(d)); }
+    if (wk.some(d => d.startsWith(currentMonth))) weeks.push(wk);
+    cur.setDate(cur.getDate() + 7);
+  }
+  document.getElementById('dfbWeeks').innerHTML =
+    `<span style="font-size:11px;color:#cbd5e1;font-weight:700;">⚡ ${mo}월 주차 빠른이동:</span>` +
+    weeks.map((wk, idx) => `<span class="dfb-pill"
+      ondragover="event.preventDefault();this.classList.add('drag-hover')"
+      ondragleave="this.classList.remove('drag-hover')"
+      ondrop="onDropToWeekQuick(event,'${wk[0]}')">${idx+1}주차 (${wk[0].slice(5)}~)</span>`).join('');
+
+  bar.classList.add('active');
+  startDragAutoScroll();
+}
+
+function cleanupDragUI() {
+  stopDragAutoScroll();
+  activeDragPayload = null;
+  const bar = document.getElementById('dragFloatBar');
+  if (bar) bar.classList.remove('active');
+  document.querySelectorAll('.drag-hover,.drag-over').forEach(el => el.classList.remove('drag-hover','drag-over'));
+}
+
+function scheduleMonthHoverSwitch(m) {
+  if (m === currentMonth || dragHoverTimer) return;
+  dragHoverTimer = setTimeout(() => {
+    currentMonth = m;
+    renderCalendar();
+    if (activeDragPayload) showDragFloatBar(activeDragPayload.label);
+    dragHoverTimer = null;
+  }, 420);
+}
+function clearMonthHoverSwitch() {
+  if (dragHoverTimer) { clearTimeout(dragHoverTimer); dragHoverTimer = null; }
+}
+
+function onDragStart(e, fid) {
+  const f = RAW_FACILITIES.find(x => x.id === fid);
+  activeDragPayload = { type: 'single', fid, label: f ? f.name : String(fid) };
+  e.dataTransfer.setData('text/plain', JSON.stringify(activeDragPayload));
+  setTimeout(() => showDragFloatBar(activeDragPayload.label), 20);
+}
+
+function onDragStartSet(e, gid) {
+  e.stopPropagation();
+  const cMeta = getComplexMeta();
+  const fids = RAW_FACILITIES.filter(f => cMeta[f.id]?.gid === gid).map(f => f.id);
+  if (!fids.length) return;
+  activeDragPayload = { type: 'set', gid, fids, label: `${gid} 세트 (${fids.length}개소)` };
+  e.dataTransfer.setData('text/plain', JSON.stringify(activeDragPayload));
+  setTimeout(() => showDragFloatBar(activeDragPayload.label), 20);
+}
+
+function parseDragPayload(e) {
+  try {
+    const raw = e.dataTransfer.getData('text/plain');
+    if (raw && raw.startsWith('{')) return JSON.parse(raw);
+    const n = Number(raw);
+    if (n) return { type: 'single', fid: n };
+  } catch(err) {}
+  return activeDragPayload;
+}
+
 function onDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
 function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+
+function onDropToMonthQuick(e, targetMonth) {
+  e.preventDefault();
+  const payload = parseDragPayload(e);
+  cleanupDragUI();
+  if (!payload) return;
+  const firstCand = `${targetMonth}-01`;
+  let d = firstCand;
+  for (let i = 0; i < 28; i++) {
+    const dow = getDow(d);
+    if (dow >= 1 && dow <= 4 && !state.blockedDates.includes(d)) break;
+    d = addDays(d, 1);
+  }
+  const repFid = payload.type === 'set' ? payload.fids[0] : payload.fid;
+  const prev = curSeason().assignments[repFid];
+  const teamId = prev?.teamId || state.teams[0].id;
+  const isOutRow = teamId.startsWith('O');
+  currentMonth = targetMonth;
+  executePayloadDrop(payload, teamId, d, isOutRow);
+}
+
+function onDropToWeekQuick(e, weekMon) {
+  e.preventDefault();
+  const payload = parseDragPayload(e);
+  cleanupDragUI();
+  if (!payload) return;
+  let d = weekMon;
+  for (let i = 0; i < 5; i++) {
+    const cand = addDays(weekMon, i);
+    const dow = getDow(cand);
+    if (dow >= 1 && dow <= 4 && !state.blockedDates.includes(cand)) { d = cand; break; }
+  }
+  const repFid = payload.type === 'set' ? payload.fids[0] : payload.fid;
+  const prev = curSeason().assignments[repFid];
+  const teamId = prev?.teamId || state.teams[0].id;
+  const isOutRow = teamId.startsWith('O');
+  executePayloadDrop(payload, teamId, d, isOutRow);
+}
 
 function onDropCell(e, teamId, dateStr, isOutRow) {
   e.preventDefault();
   e.currentTarget.classList.remove('drag-over');
-  const fid = Number(e.dataTransfer.getData('text/plain'));
+  const payload = parseDragPayload(e);
+  cleanupDragUI();
+  if (!payload) return;
+  executePayloadDrop(payload, teamId, dateStr, isOutRow);
+}
+
+function executePayloadDrop(payload, teamId, dateStr, isOutRow) {
+  if (payload.type === 'set') {
+    commitSetMove(payload.gid, payload.fids, teamId, dateStr, isOutRow);
+    return;
+  }
+  const fid = Number(payload.fid);
   if (!fid) return;
 
   const eff = getEffort(fid, isOutRow);
@@ -2042,10 +2274,65 @@ function commitMove(fid, teamId, dateStr, isOutRow, wasOfficial) {
   pushUndo();
   const f = RAW_FACILITIES.find(x => x.id === fid);
   const prev = curSeason().assignments[fid];
-  curSeason().assignments[fid] = { teamId, date: dateStr, isOutsource: !!isOutRow };
+  // Item 5: Preserve existing staffDay when moving an outsource card so '용역단독' never accidentally reverts to '체시법'
+  const keepStaffDay = (isOutRow && prev?.isOutsource && prev?.staffDay) ? prev.staffDay : (isOutRow && getEffort(fid, true) >= 2.0 ? Number(curSeason().outsource?.staffJoinDefault || 1) : 0);
+  curSeason().assignments[fid] = {
+    teamId,
+    date: dateStr,
+    isOutsource: !!isOutRow,
+    ...(keepStaffDay ? { staffDay: keepStaffDay } : {})
+  };
   addLog(wasOfficial ? '공문일정변경' : '일정이동', `${f.name}: ${prev?prev.date:'미배정'} → ${dateStr} (${teamId})`);
   saveState(); renderAll();
   toast(`✅ ${f.name} → ${dateStr} 이동 완료`);
+}
+
+function commitSetMove(gid, fids, teamId, startDateStr, isOutRow) {
+  const sd = curSeason();
+  const hasOfficial = fids.some(id => (sd.statuses[id] || '초안') === '공문발송');
+  if (hasOfficial && !confirm(`${gid} 세트 내 공문발송 완료된 시설이 포함되어 있습니다. 세트 전체를 ${startDateStr} (${teamId})로 이동할까요?`)) return;
+
+  pushUndo();
+  const allTeams = [...state.teams, ...getOutsourceTeams(sd.outsource)];
+  const team = allTeams.find(t => t.id === teamId);
+  const sandwichSet = getSandwichBlockedSet();
+
+  let curD = startDateStr;
+  let dayUsed = 0;
+  const sortedFids = [...fids].sort((a,b) => getEffort(b, isOutRow) - getEffort(a, isOutRow) || a - b);
+
+  const nextValidDay = (d) => {
+    let cand = d;
+    for (let i = 0; i < 40; i++) {
+      if (!isDateBlockedForTeam(cand, team, state.concepts, sandwichSet, false)) return cand;
+      cand = addDays(cand, 1);
+    }
+    return d;
+  };
+  curD = nextValidDay(curD);
+
+  sortedFids.forEach(fid => {
+    const eff = getEffort(fid, isOutRow);
+    const prev = sd.assignments[fid];
+    const keepStaffDay = (isOutRow && prev?.isOutsource && prev?.staffDay) ? prev.staffDay : (isOutRow && eff >= 2.0 ? Number(sd.outsource?.staffJoinDefault || 1) : 0);
+    if (eff >= 2.0) {
+      if (dayUsed > 0) { curD = nextValidDay(addDays(curD, 1)); dayUsed = 0; }
+      sd.assignments[fid] = { teamId, date: curD, isOutsource: !!isOutRow, ...(keepStaffDay ? { staffDay: keepStaffDay } : {}) };
+      curD = nextValidDay(addDays(curD, 2));
+      dayUsed = 0;
+    } else {
+      if (dayUsed + eff > 1.05) {
+        curD = nextValidDay(addDays(curD, 1));
+        dayUsed = 0;
+      }
+      sd.assignments[fid] = { teamId, date: curD, isOutsource: !!isOutRow, ...(keepStaffDay ? { staffDay: keepStaffDay } : {}) };
+      dayUsed = +(dayUsed + eff).toFixed(2);
+    }
+  });
+
+  addLog('세트일괄이동', `${gid} 복합세트 (${fids.length}개소) → ${startDateStr} (${teamId})`);
+  saveState(); renderAll();
+  toast(`🏢 ${gid} 세트 (${fids.length}개소) 일괄 이동 완료!`);
 }
 
 // Facility Modal
@@ -2127,7 +2414,8 @@ function openFacModal(fid) {
       <label>현장 인수인계 메모<br><span style="font-size:10px;color:var(--muted);font-weight:500;">(4회차 자동승계)</span></label>
       <textarea id="fmNote" rows="2" style="flex:1" placeholder="예: 매주 월 휴관, 주차 협소, 기계실 담당자 사전연락 필요">${esc(note)}</textarea>
     </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-bottom:14px;">
+      <button style="background:#fffbeb;border-color:#fcd34d;color:#92400e;" onclick="closeModal('facModal');openCustomSetManager(${fid})">🏢 세트 묶기·해제</button>
       <button class="primary" onclick="startMoveMode(${fid})">📍 달력 터치로 이동</button>
       <button class="primary" onclick="saveFacModal(${fid})">💾 저장 (실측공수·메모 승계)</button>
     </div>
@@ -2291,7 +2579,9 @@ function renderMapMarkers() {
     if (teamF === 'NONE' && a) return false;
     if (teamF !== 'ALL' && teamF !== 'NONE' && a?.teamId !== teamF) return false;
     const st = sd.statuses[f.id] || '초안';
-    if (stF !== 'ALL' && st !== stF) return false;
+    if (stF === 'UNASSIGNED' && a) return false;
+    if (stF === 'ASSIGNED' && !a) return false;
+    if (stF !== 'ALL' && stF !== 'UNASSIGNED' && stF !== 'ASSIGNED' && st !== stF) return false;
     if (q && !f.name.toLowerCase().includes(q) && !f.sigungu.includes(q)) return false;
     return true;
   });
@@ -2331,6 +2621,32 @@ function renderMapMarkers() {
       mapMarkers.push(mk);
     }
   });
+
+  // Item 9: Route polyline connecting assigned facilities chronologically per team
+  if (document.getElementById('mapShowRoute')?.checked) {
+    const byTeam = {};
+    filtered.forEach(f => {
+      const a = sd.assignments[f.id];
+      if (!a) return;
+      if (!byTeam[a.teamId]) byTeam[a.teamId] = [];
+      byTeam[a.teamId].push({ f, date: a.date });
+    });
+    const routeCols = ['#1d4ed8','#059669','#d97706','#7c3aed','#dc2626','#0284c7'];
+    Object.entries(byTeam).forEach(([tid, list], idx) => {
+      list.sort((x,y) => x.date.localeCompare(y.date) || x.f.id - y.f.id);
+      if (list.length < 2) return;
+      const col = routeCols[idx % routeCols.length];
+      if (mapEngine === 'naver') {
+        const path = list.map(x => new naver.maps.LatLng(x.f.lat, x.f.lng));
+        const poly = new naver.maps.Polyline({ map: naverMap, path, strokeColor: col, strokeWeight: 2.5, strokeOpacity: 0.75 });
+        mapMarkers.push(poly);
+      } else if (mapEngine === 'leaflet') {
+        const latlngs = list.map(x => [x.f.lat, x.f.lng]);
+        const poly = L.polyline(latlngs, { color: col, weight: 2.5, opacity: 0.75 }).addTo(leafletMap);
+        mapMarkers.push(poly);
+      }
+    });
+  }
 
   if (selectedSido !== '전체' && filtered.length > 0) {
     if (mapEngine === 'naver') {
@@ -2578,6 +2894,284 @@ function openCompareModal() {
     </div>
   `;
   openModal('cmpModal');
+}
+
+
+// Item 7: Real-time Constraint & Conflict Warning Banner
+function renderValidationBanner() {
+  const banner = document.getElementById('validationBanner');
+  if (!banner) return;
+  const sd = curSeason();
+  const warnings = [];
+  const cMeta = getComplexMeta();
+
+  // 1. Check split sets
+  const setTeams = {};
+  Object.entries(cMeta).forEach(([fidStr, cm]) => {
+    const a = sd.assignments[Number(fidStr)];
+    if (!a) return;
+    if (!setTeams[cm.gid]) setTeams[cm.gid] = new Set();
+    setTeams[cm.gid].add(a.teamId);
+  });
+  const splitSets = Object.entries(setTeams).filter(([g, s]) => s.size > 1).map(([g]) => g);
+  if (splitSets.length) warnings.push(`복합세트 조 분리: ${splitSets.slice(0,5).join(', ')}${splitSets.length>5?' 외':''}`);
+
+  // 2. Check >45km same-day jump & monthly provincial cap
+  const dayLocs = {};
+  const provMonth = {};
+  Object.entries(sd.assignments).forEach(([fidStr, a]) => {
+    const f = RAW_FACILITIES.find(x => x.id === Number(fidStr));
+    if (!f) return;
+    const dk = `${a.teamId}|${a.date}`;
+    if (!dayLocs[dk]) dayLocs[dk] = [];
+    dayLocs[dk].push(f);
+    if (!a.isOutsource && !METRO_SIDO.has(f.sido)) {
+      const mk = `${a.teamId}|${a.date.slice(0,7)}`;
+      if (!provMonth[mk]) provMonth[mk] = new Set();
+      provMonth[mk].add(a.date);
+    }
+  });
+
+  let farCount = 0;
+  Object.values(dayLocs).forEach(arr => {
+    for (let i = 0; i < arr.length; i++) {
+      for (let j = i + 1; j < arr.length; j++) {
+        if (haversine(arr[i].lat, arr[i].lng, arr[j].lat, arr[j].lng) > 45) farCount++;
+      }
+    }
+  });
+  if (farCount) warnings.push(`당일 45km 초과 원거리 이동 ${farCount}건`);
+
+  state.teams.forEach(t => {
+    if (t.maxProvPerMonth > 0) {
+      Object.entries(provMonth).forEach(([mk, dSet]) => {
+        if (mk.startsWith(t.id + '|') && dSet.size > t.maxProvPerMonth) {
+          warnings.push(`${t.name} ${mk.split('|')[1]} 지방출장 ${dSet.size}회 (상한 ${t.maxProvPerMonth}회 초과)`);
+        }
+      });
+    }
+  });
+
+  if (warnings.length) {
+    banner.style.display = 'flex';
+    banner.innerHTML = `<span>⚠️ <b>일정 주의 감지:</b> ${warnings.map(w => esc(w)).join(' · ')}</span><span style="font-size:10.5px;color:#b91c1c;">수동 이동 내역 확인 권장</span>`;
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+// Item 6: Custom Complex Set Manager
+function openCustomSetManager(preselectFid) {
+  const cMeta = getComplexMeta();
+  const autoGroups = {};
+  Object.entries(cMeta).forEach(([fidStr, cm]) => {
+    if (cm.isCustom) return;
+    if (!autoGroups[cm.gid]) autoGroups[cm.gid] = [];
+    autoGroups[cm.gid].push(RAW_FACILITIES.find(x => x.id === Number(fidStr)));
+  });
+
+  const preFac = preselectFid ? RAW_FACILITIES.find(x => x.id === preselectFid) : null;
+  const defaultSido = preFac ? preFac.sido : '서울';
+
+  document.getElementById('customSetModalBody').innerHTML = `
+    <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#78350f;">
+      <b>🏢 수동 복합세트 관리:</b> 좌표(150m) 자동 묶음 외에 직원이 직접 시설들을 묶어 새 세트를 만들거나 기존 세트 구성을 수정할 수 있습니다. 수동 세트는 자동재배치 시에도 유지됩니다.
+    </div>
+
+    <div class="card" style="padding:10px 12px;margin-bottom:12px;">
+      <b style="font-size:12.5px;">➕ 새 수동 세트 만들기</b>
+      <div class="form-row" style="margin-top:8px;">
+        <input id="csNewName" type="text" placeholder="세트 이름 (예: 수원종합운동장 묶음)" style="flex:1;min-width:180px;" value="${preFac ? esc(preFac.sigungu + ' 수동세트') : ''}" />
+        <select id="csFilterSido" onchange="renderCustomSetCandList(${preselectFid||0})">
+          ${[...new Set(RAW_FACILITIES.map(f=>f.sido))].map(s => `<option value="${s}" ${s===defaultSido?'selected':''}>${s}</option>`).join('')}
+        </select>
+        <input id="csSearchFac" type="text" placeholder="시설명 검색..." style="width:140px;" oninput="renderCustomSetCandList(${preselectFid||0})" />
+      </div>
+      <div id="csCandList" style="max-height:170px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px;background:#f8fafc;margin-bottom:8px;"></div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button class="primary" onclick="createCustomSetFromUI()">✅ 선택한 시설로 세트 생성</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:10px 12px;margin-bottom:12px;">
+      <b style="font-size:12.5px;">📌 등록된 수동 세트 (${(state.customSets||[]).length}개)</b>
+      <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px;">
+        ${(state.customSets||[]).length ? state.customSets.map((cs, idx) => `
+          <div style="padding:8px;background:#f8fafc;border:1px solid var(--border);border-left:4px solid ${cs.color||'#0d9488'};border-radius:6px;font-size:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <b>${esc(cs.name)} (${cs.facIds.length}개소)</b>
+              <button class="danger" style="padding:2px 7px;font-size:11px;" onclick="deleteCustomSet(${idx})">세트 해제</button>
+            </div>
+            <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">
+              ${cs.facIds.map(id => {
+                const f = RAW_FACILITIES.find(x => x.id === id);
+                return f ? `<span class="pref-chip" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;">${esc(f.name)} <button onclick="removeFacFromCustomSet(${idx},${id})">×</button></span>` : '';
+              }).join('')}
+            </div>
+          </div>
+        `).join('') : '<span style="font-size:11.5px;color:var(--muted);">아직 직접 만든 수동 세트가 없습니다.</span>'}
+      </div>
+    </div>
+
+    <div class="card" style="padding:10px 12px;">
+      <b style="font-size:12.5px;">🤖 자동 감지 세트 (150m 반경 · ${Object.keys(autoGroups).length}개)</b>
+      <div style="max-height:160px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:5px;">
+        ${Object.entries(autoGroups).map(([gid, list]) => `
+          <div style="padding:6px 8px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span><b>${gid}:</b> ${list.map(f => esc(f.name)).join(' + ')}</span>
+            <button style="padding:2px 7px;font-size:10.5px;flex-shrink:0;" onclick="convertAutoSetToCustom('${gid}')">수동편집 전환</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  openModal('customSetModal');
+  renderCustomSetCandList(preselectFid || 0);
+}
+
+function renderCustomSetCandList(preselectFid) {
+  const sido = document.getElementById('csFilterSido')?.value || '서울';
+  const q = (document.getElementById('csSearchFac')?.value || '').trim().toLowerCase();
+  const list = RAW_FACILITIES.filter(f => f.sido === sido && (!q || f.name.toLowerCase().includes(q) || f.sigungu.includes(q)));
+  document.getElementById('csCandList').innerHTML = list.map(f => `
+    <label style="display:flex;align-items:center;gap:6px;padding:3px 4px;font-size:11.5px;cursor:pointer;">
+      <input type="checkbox" class="cs-fac-chk" value="${f.id}" ${f.id===preselectFid?'checked':''} />
+      <span><b>[${esc(f.sigungu)}]</b> ${esc(f.name)} <span style="color:var(--muted);">(${esc(f.cat)} · ${getEffort(f.id)}일)</span></span>
+    </label>
+  `).join('');
+}
+
+function createCustomSetFromUI() {
+  const ids = [...document.querySelectorAll('.cs-fac-chk:checked')].map(el => Number(el.value));
+  if (ids.length < 2) { toast('⚠️ 최소 2개 이상 시설을 선택해 주세요.'); return; }
+  const name = document.getElementById('csNewName').value.trim() || `수동세트 ${(state.customSets?.length||0)+1}`;
+  pushUndo();
+  if (!state.customSets) state.customSets = [];
+  // Remove these ids from any prior customSet
+  state.customSets.forEach(cs => { cs.facIds = cs.facIds.filter(id => !ids.includes(id)); });
+  state.customSets = state.customSets.filter(cs => cs.facIds.length >= 2);
+  const cols = ['#0d9488','#4f46e5','#db2777','#d97706','#0284c7'];
+  state.customSets.push({
+    id: 'M' + (state.customSets.length + 1),
+    name,
+    color: cols[state.customSets.length % cols.length],
+    facIds: ids
+  });
+  addLog('수동세트생성', `${name} (${ids.length}개소)`);
+  saveState(); renderAll(); openCustomSetManager();
+  toast(`🏢 [${name}] 수동 세트가 생성되었습니다.`);
+}
+
+function convertAutoSetToCustom(gid) {
+  const cMeta = getComplexMeta();
+  const members = RAW_FACILITIES.filter(f => cMeta[f.id]?.gid === gid);
+  if (members.length < 2) return;
+  pushUndo();
+  if (!state.customSets) state.customSets = [];
+  if (!state.excludedAutoSetIds) state.excludedAutoSetIds = {};
+  members.forEach(m => { state.excludedAutoSetIds[m.id] = true; });
+  state.customSets.push({
+    id: 'M' + (state.customSets.length + 1),
+    name: `${gid} (${members[0].sigungu})`,
+    color: cMeta[members[0].id].color,
+    facIds: members.map(m => m.id)
+  });
+  saveState(); renderAll(); openCustomSetManager();
+  toast(`✏️ ${gid} 세트를 수동 편집 모드로 전환했습니다.`);
+}
+
+function removeFacFromCustomSet(csIdx, fid) {
+  pushUndo();
+  const cs = state.customSets[csIdx];
+  if (!cs) return;
+  cs.facIds = cs.facIds.filter(id => id !== fid);
+  if (cs.facIds.length < 2) state.customSets.splice(csIdx, 1);
+  saveState(); renderAll(); openCustomSetManager();
+}
+
+function deleteCustomSet(csIdx) {
+  pushUndo();
+  state.customSets.splice(csIdx, 1);
+  saveState(); renderAll(); openCustomSetManager();
+  toast('🗑️ 수동 세트가 해제되었습니다.');
+}
+
+// Item 8: Bulk Shift Schedule (밀기·당기기)
+function openShiftModal() {
+  const sd = curSeason();
+  const allTeams = [...state.teams, ...(sd.outsource.enabled ? getOutsourceTeams(sd.outsource) : [])];
+  document.getElementById('shiftModalBody').innerHTML = `
+    <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">우천·기관 사정 등으로 특정 기준일 이후 일정을 한꺼번에 뒤로 미루거나 앞으로 당깁니다. (공휴일·주말은 자동 건너뜀)</p>
+    <div class="form-row">
+      <label>대상 점검조</label>
+      <select id="shTeam" style="flex:1">
+        <option value="ALL">전체 조 일괄</option>
+        ${allTeams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>기준 시작일</label>
+      <input id="shFromDate" type="date" value="${sd.startDate}" style="flex:1" />
+    </div>
+    <div class="form-row">
+      <label>이동 방향·폭</label>
+      <select id="shDelta" style="flex:1">
+        <option value="1">+1 영업일 뒤로 밀기</option>
+        <option value="2">+2 영업일 뒤로 밀기</option>
+        <option value="5">+1주 (5영업일) 뒤로 밀기</option>
+        <option value="-1">-1 영업일 앞으로 당기기</option>
+        <option value="-5">-1주 (5영업일) 앞으로 당기기</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>고정 일정 보호</label>
+      <label style="min-width:auto;font-weight:600;"><input type="checkbox" id="shKeepLocked" checked /> 공문발송·완료 및 📌 고정 시설은 제외</label>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+      <button onclick="closeModal('shiftModal')">취소</button>
+      <button class="primary" onclick="executeBulkShift()">⏩ 일괄 이동 실행</button>
+    </div>
+  `;
+  openModal('shiftModal');
+}
+
+function executeBulkShift() {
+  const sd = curSeason();
+  const targetTeam = document.getElementById('shTeam').value;
+  const fromDate = document.getElementById('shFromDate').value;
+  const delta = Number(document.getElementById('shDelta').value) || 1;
+  const keepLocked = document.getElementById('shKeepLocked').checked;
+  if (!fromDate) return;
+
+  const sandwichSet = getSandwichBlockedSet();
+  const shiftBizDays = (dStr, step) => {
+    let cur = dStr;
+    const dir = step >= 0 ? 1 : -1;
+    let rem = Math.abs(step);
+    while (rem > 0) {
+      cur = addDays(cur, dir);
+      const dow = getDow(cur);
+      if (dow >= 1 && dow <= 5 && !state.blockedDates.includes(cur) && !sandwichSet.has(cur)) rem--;
+    }
+    return cur;
+  };
+
+  pushUndo();
+  let moved = 0;
+  Object.entries(sd.assignments).forEach(([fidStr, a]) => {
+    const fid = Number(fidStr);
+    if (targetTeam !== 'ALL' && a.teamId !== targetTeam) return;
+    if (a.date < fromDate) return;
+    const st = sd.statuses[fid] || '초안';
+    const wkMon = getWeekMonFri(a.date).mon;
+    if (keepLocked && (st === '공문발송' || st === '완료' || sd.pins?.[fid] || sd.lockedWeeks?.[wkMon])) return;
+    a.date = shiftBizDays(a.date, delta);
+    moved++;
+  });
+
+  addLog('일정일괄이동', `${targetTeam} ${fromDate} 이후 ${moved}개소 (${delta>0?'+':''}${delta}영업일)`);
+  saveState(); closeModal('shiftModal'); renderAll();
+  toast(`⏩ 총 ${moved}개소 일정이 일괄 이동되었습니다.`);
 }
 
 function openPrinciplesModal() {
