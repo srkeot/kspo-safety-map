@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.0 지도세트시각화·거리표기)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.1 10km근거리·A·B·C권역축)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -279,7 +279,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v11.0 지도세트시각화·거리표기</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v11.1 10km근거리·A·B·C권역축</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -577,6 +577,10 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
           <label style="color:#0369a1;font-weight:700;"><input type="checkbox" id="c1MonSoft" checked /> <b>[월요일 내근(화·수·목 점검) + 막판 자동확장]:</b> 기본 화·수·목 3일만 현장점검하되, 목표 마감일까지 못 끝날 경우 마지막 주간들부터 월·화·수·목으로 자동 확장</label>
           <label style="color:#047857;font-weight:700;"><input type="checkbox" id="c4RegionRelay" checked /> <b>[권역 동시 집중 투입] 전 조 합동 릴레이:</b> 지방 출장 시 같은 권역을 집중 소화 후 다음 권역 이동</label>
           <label style="color:#92400e;font-weight:700;"><input type="checkbox" id="cComplexSameTeam" checked /> <b>[복합시설 동일 조 전담 배치] 반경 150m 세트 묶음:</b> 같은 부지·건물은 한 개 조가 전담 배치</label>
+          <div style="margin-left:20px;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:7px;display:flex;flex-direction:column;gap:5px;">
+            <label style="color:#92400e;font-weight:700;font-size:12px;"><input type="checkbox" id="c10kmAutoSet" checked /> <b>[10km 근거리 자동세트]</b> 차량 근거리(10km 이내·최대 4개소/2.0일) 인접 시설 자동 묶음</label>
+            <label style="color:#78350f;font-weight:600;font-size:11.5px;margin-left:18px;"><input type="checkbox" id="c10kmExcludeSeoul" checked /> 서울 도심은 10km 자동 묶음에서 제외 (지방·근교 중심 스마트 분리)</label>
+          </div>
           <label><input type="checkbox" id="c3Cluster" checked /> <b>[GPS 최단거리 동선 최적화]:</b> 권역 내에서 실제 위·경도 최단거리(최근접 이웃) 순으로 연속 배치</label>
         </div>
         <div style="background:#f0f9ff;border:1px solid #bae6fd;padding:10px 12px;border-radius:8px;margin-bottom:12px;">
@@ -876,8 +880,10 @@ document.addEventListener('click', (e) => {
 
 // Dynamic 150m complex facility sets separated by Self (S1..) vs Outsource (용1..)
 function getComplexMeta(customOutCfg) {
-  const paletteSelf = ['#d97706','#0284c7','#059669','#ea580c','#0d9488','#4f46e5'];
-  const paletteOut  = ['#7c3aed','#9333ea','#db2777','#6d28d9','#c026d3'];
+  const palette150Self = ['#d97706','#0284c7','#059669','#ea580c','#0d9488','#4f46e5'];
+  const palette150Out  = ['#7c3aed','#9333ea','#db2777','#6d28d9','#c026d3'];
+  const palette10kSelf = ['#0891b2','#15803d','#b45309','#4338ca','#0f766e','#be185d'];
+  const palette10kOut  = ['#6d28d9','#9d174d','#5b21b6','#a21caf'];
   const map = {};
   const R = 6371;
   const dist = (a, b) => {
@@ -886,8 +892,31 @@ function getComplexMeta(customOutCfg) {
     return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
   };
   const outCfg = customOutCfg || (state && curSeason() ? curSeason().outsource : null);
+  const rulesObj = (state && state.rules) || { thXL:30000, thL:10000, thM:1500, proMin1:true, simple033:true, stadium2:true };
+  const estDays = (f) => {
+    const m = state?.masterEffort?.[f.id];
+    if (m && typeof m.days === 'number') return m.days;
+    return calcBaseEffort(f, rulesObj);
+  };
 
-  const buildPool = (pool, prefix, palette, isOutPool) => {
+  const exAuto = (state && state.excludedAutoSetIds) || {};
+  const customAssigned = new Set();
+  if (state && Array.isArray(state.customSets)) {
+    state.customSets.forEach((cs, cIdx) => {
+      const validIds = (cs.facIds || []).filter(id => RAW_FACILITIES.some(f => f.id === id));
+      if (validIds.length >= 2) {
+        const gid = cs.id || ('M_' + (cIdx + 1) + '_' + Date.now().toString(36));
+        const col = cs.color || '#0d9488';
+        validIds.forEach((id, i) => {
+          customAssigned.add(id);
+          const f = RAW_FACILITIES.find(x => x.id === id);
+          map[id] = { gid, label: cs.name || gid, tier: 'custom', tierLabel: '수동세트', idx: i + 1, total: validIds.length, color: col, isOutPool: f ? isOutsourceTarget(f, outCfg) : false, isCustom: true };
+        });
+      }
+    });
+  }
+
+  const build150Pool = (pool, prefix, palette, isOutPool) => {
     const used = new Set();
     let gNum = 1;
     pool.forEach(f => {
@@ -907,34 +936,59 @@ function getComplexMeta(customOutCfg) {
         const gid = prefix + gNum;
         const col = palette[(gNum - 1) % palette.length];
         grp.forEach((item, i) => {
-          map[item.id] = { gid, idx: i + 1, total: grp.length, color: col, isOutPool };
+          map[item.id] = { gid, label: gid, tier: '150m', tierLabel: '150m복합', idx: i + 1, total: grp.length, color: col, isOutPool };
         });
         gNum++;
       }
     });
   };
 
-  const exAuto = (state && state.excludedAutoSetIds) || {};
-  const customAssigned = new Set();
-  if (state && Array.isArray(state.customSets)) {
-    state.customSets.forEach((cs, cIdx) => {
-      const validIds = (cs.facIds || []).filter(id => RAW_FACILITIES.some(f => f.id === id));
-      if (validIds.length >= 2) {
-        const gid = cs.id || ('M' + (cIdx + 1));
-        const col = cs.color || '#0d9488';
-        validIds.forEach((id, i) => {
-          customAssigned.add(id);
-          const f = RAW_FACILITIES.find(x => x.id === id);
-          map[id] = { gid, label: cs.name || gid, idx: i + 1, total: validIds.length, color: col, isOutPool: f ? isOutsourceTarget(f, outCfg) : false, isCustom: true };
-        });
-      }
-    });
-  }
-
   const selfPool = RAW_FACILITIES.filter(f => !customAssigned.has(f.id) && !exAuto[f.id] && !isOutsourceTarget(f, outCfg));
   const outPool  = RAW_FACILITIES.filter(f => !customAssigned.has(f.id) && !exAuto[f.id] && isOutsourceTarget(f, outCfg));
-  buildPool(selfPool, 'S', paletteSelf, false);
-  buildPool(outPool, '용', paletteOut, true);
+  build150Pool(selfPool, 'S', palette150Self, false);
+  build150Pool(outPool, '용', palette10kOut, true);
+
+  // Optional 10km near-set auto-grouping (excluding Seoul by default for smart regional separation)
+  const use10k = !!(state && state.concepts && state.concepts.c10kmAutoSet !== false);
+  const exclSeoul10k = !!(state && state.concepts && state.concepts.c10kmExcludeSeoul !== false);
+
+  const build10kPool = (pool, prefix, palette, isOutPool) => {
+    const rem = pool.filter(f => !map[f.id] && !(exclSeoul10k && f.sido === '서울'));
+    const used = new Set();
+    let kNum = 1;
+    rem.forEach(f => {
+      if (used.has(f.id)) return;
+      const grp = [f];
+      let sumD = estDays(f);
+      used.add(f.id);
+      const cands = rem
+        .filter(o => !used.has(o.id) && o.sido === f.sido && dist(f, o) <= 10.0)
+        .sort((a, b) => dist(f, a) - dist(f, b));
+      for (const o of cands) {
+        if (grp.length >= 4) break;
+        const od = estDays(o);
+        if (sumD + od <= 2.05) {
+          grp.push(o);
+          sumD = +(sumD + od).toFixed(2);
+          used.add(o.id);
+        }
+      }
+      if (grp.length >= 2) {
+        const gid = prefix + kNum;
+        const col = palette[(kNum - 1) % palette.length];
+        grp.forEach((item, i) => {
+          map[item.id] = { gid, label: gid, tier: '10km', tierLabel: '10km근거리', idx: i + 1, total: grp.length, color: col, isOutPool };
+        });
+        kNum++;
+      }
+    });
+  };
+
+  if (use10k) {
+    build10kPool(selfPool, 'K', palette10kSelf, false);
+    build10kPool(outPool, 'K용', palette10kOut, true);
+  }
+
   return map;
 }
 
@@ -1006,12 +1060,12 @@ function defaultState() {
   return {
     season: '27상',
     rules: { thXL:30000, thL:10000, thM:1500, proMin1:true, simple033:true, stadium2:true },
-    concepts: { cLockConfirmed:true, c0MetroFirst:true, c1Fri:true, c1MonSoft:true, cComplexSameTeam:true, c3Cluster:true, c4RegionRelay:true },
+    concepts: { cLockConfirmed:true, c0MetroFirst:true, c1Fri:true, c1MonSoft:true, cComplexSameTeam:true, c10kmAutoSet:true, c10kmExcludeSeoul:true, c3Cluster:true, c4RegionRelay:true },
     teams: [
       { id:'A', name:'취약 A조', weight:100, offDays:[], prefRegions:[], metroDays:[1,2,3,4], provDays:[1,2,3,4], maxProvPerMonth:0 },
       { id:'B', name:'취약 B조', weight:100, offDays:[], prefRegions:[], metroDays:[1,2,3,4], provDays:[1,2,3,4], maxProvPerMonth:0 },
       { id:'C', name:'취약 C조', weight:100, offDays:[], prefRegions:[], metroDays:[1,2,3,4], provDays:[1,2,3,4], maxProvPerMonth:0 },
-      { id:'D', name:'취약 D조', weight:45,  offDays:[2,3], prefRegions:['경기 군포시'], metroDays:[1,4,5], provDays:[4,5], maxProvPerMonth:3, nearRadiusKm:50, provBundleSize:3, isSupport:true }
+      { id:'D', name:'취약 D조', weight:40,  offDays:[2,3], prefRegions:['경기 군포시'], metroDays:[1,4,5], provDays:[4,5], maxProvPerMonth:3, nearRadiusKm:50, provBundleSize:3, isSupport:true }
     ],
     blockedDates: [...HOLIDAYS_2027],
     sandwichMode: 'bridge',
@@ -1063,6 +1117,8 @@ function loadState() {
       if (typeof state.concepts.cLockConfirmed === 'undefined') state.concepts.cLockConfirmed = true;
       if (typeof state.concepts.c1MonSoft === 'undefined') state.concepts.c1MonSoft = true;
       if (typeof state.concepts.cComplexSameTeam === 'undefined') state.concepts.cComplexSameTeam = true;
+      if (typeof state.concepts.c10kmAutoSet === 'undefined') state.concepts.c10kmAutoSet = true;
+      if (typeof state.concepts.c10kmExcludeSeoul === 'undefined') state.concepts.c10kmExcludeSeoul = true;
       if (!state.snapshots) state.snapshots = [];
       Object.keys(state.seasons).forEach(k => {
         const s = state.seasons[k];
@@ -1449,12 +1505,14 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
   const sandwichSet = getSandwichBlockedSet();
   const lockConfirmed = concepts.cLockConfirmed !== false;
   const useComplex = concepts.cComplexSameTeam !== false;
+  const deadlineStr = sd.endDate || '2027-06-30';
 
   const assigns = {};
   const load = {};
   const teamTotal = {};
-  teams.forEach(t => { load[t.id] = {}; teamTotal[t.id] = 0; });
-  outTeams.forEach(t => { load[t.id] = {}; teamTotal[t.id] = 0; });
+  const teamActiveSido = {};
+  teams.forEach(t => { load[t.id] = {}; teamTotal[t.id] = 0; teamActiveSido[t.id] = ''; });
+  outTeams.forEach(t => { load[t.id] = {}; teamTotal[t.id] = 0; teamActiveSido[t.id] = ''; });
 
   const lockedIds = new Set();
   let lastDate = startDateStr;
@@ -1515,7 +1573,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     cur = addDays(cur, 1);
   }
 
-  function placeBundleOnTeam(bundle, team, availDates, pAssigns, pLoad, pTotal, pDayLoc, isOutPhase, isMonBlocked, outBlockStart, outBlockEnd, xlCounterRef, pProvTripCnt) {
+  function placeBundleOnTeam(bundle, team, availDates, pAssigns, pLoad, pTotal, pDayLoc, isOutPhase, isMonBlocked, outBlockStart, outBlockEnd, xlCounterRef, pProvTripCnt, maxAllowedDate) {
     const items = bundle.items;
     const totalDays = bundle.totalDays;
     const isProv = !METRO_SIDO.has(bundle.sido);
@@ -1566,19 +1624,21 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       if (!isOutPhase && isProv && !hadAdj && pProvTripCnt[team.id]) {
         pProvTripCnt[team.id][mKey] = (pProvTripCnt[team.id][mKey] || 0) + 1;
       }
+      if (!isOutPhase && isProv) teamActiveSido[team.id] = bundle.sido;
     };
 
     const canPlace2Day = (d, tmpLoad) => {
       const d2 = addDays(d, 1);
+      if (maxAllowedDate && d2 > maxAllowedDate) return false;
       if (isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) || isMonBlocked(d, team, isProv)) return false;
       if (isDateBlockedForTeam(d2, team, concepts, sandwichSet, isProv) || isMonBlocked(d2, team, isProv)) return false;
       if (!isOutPhase && outBlockEnd && d2 >= outBlockStart && d2 <= outBlockEnd) return false;
       return (tmpLoad[d] || 0) === 0 && (tmpLoad[d2] || 0) === 0;
     };
 
-    // Case 1: Single-day fit (all items in bundle fit on ONE day <= 1.05)
     if (totalDays <= 1.05 && !items.some(x => x.days >= 2.0)) {
       for (const d of availDates) {
+        if (maxAllowedDate && d > maxAllowedDate) continue;
         if (isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) || isMonBlocked(d, team, isProv)) continue;
         const u = pLoad[team.id][d] || 0;
         if (u + totalDays <= 1.05 && sameDayCompatible(d) && consecutiveProvOk(d) && provTripCapOk(d)) {
@@ -1594,13 +1654,12 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       return '';
     }
 
-    // Case 2: Multi-day complex bundle -> MUST stay strictly contiguous (same day or consecutive valid team dates, never split across weeks!)
     const teamDates = availDates.filter(d => !isDateBlockedForTeam(d, team, concepts, sandwichSet, isProv) && !isMonBlocked(d, team, isProv));
     const maxAllowedDaysSpan = Math.max(2, Math.ceil(totalDays) + (items.some(x => x.days >= 2.0) ? 1 : 0));
 
     for (let startIdx = 0; startIdx < teamDates.length; startIdx++) {
       const startD = teamDates[startIdx];
-      // Require starting on a clean or compatible day so multi-item set isn't fragmented
+      if (maxAllowedDate && startD > maxAllowedDate) continue;
       if ((pLoad[team.id][startD] || 0) > 0 && !sameDayCompatible(startD)) continue;
 
       const tmpLoad = { ...(pLoad[team.id] || {}) };
@@ -1613,9 +1672,8 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
         let itemPlaced = false;
         while (ptr < teamDates.length) {
           const d = teamDates[ptr];
-          // Enforce strict contiguity: never skip more than 1 working slot from startIdx
+          if (maxAllowedDate && d > maxAllowedDate) break;
           if (ptr - startIdx >= maxAllowedDaysSpan) break;
-          // Also ensure calendar gap between startD and d doesn't jump across a whole week (> 4 calendar days)
           if (Math.round((parseDate(d) - parseDate(startD)) / 86400000) > 4) break;
 
           if (f.days >= 2.0) {
@@ -1668,17 +1726,19 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     return '';
   }
 
-  function runPass(allowedMondaysSet) {
+  function runPass(allowedMondaysSet, strictDeadline) {
     const pAssigns = JSON.parse(JSON.stringify(assigns));
     const pLoad = JSON.parse(JSON.stringify(load));
     const pTotal = JSON.parse(JSON.stringify(teamTotal));
     const pDayLoc = {};
     [...teams, ...outTeams].forEach(t => { pDayLoc[t.id] = {}; });
+    teams.forEach(t => { teamActiveSido[t.id] = ''; });
     let pLast = lastDate;
     let pOutEnd = outEndDate;
     const xlCounterRef = { val: 0 };
     const pProvTripCnt = {};
     teams.forEach(t => { pProvTripCnt[t.id] = {}; });
+    const capDate = strictDeadline ? deadlineStr : '';
 
     const isMonBlocked = (d, team, isProv) => {
       if (!concepts.c1MonSoft || getDow(d) !== 1) return false;
@@ -1691,14 +1751,14 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     };
     const isOutMonBlocked = (d) => (outCfg.allowMon === false) && concepts.c1MonSoft && getDow(d) === 1 && !allowedMondaysSet.has(d);
 
-    // PHASE 2: Outsource window (all teams including D조 participate equally in outsource teams)
+    // PHASE 2: Outsource window (all teams including D조 participate equally)
     if (outCfg.enabled && outBundles.length > 0) {
       const outDates = allCandDates.filter(d => d >= outCfg.startDate && !isOutMonBlocked(d));
       let rrIdx = 0;
       for (const b of outBundles) {
         const sortedOut = [...outTeams].sort((a,b) => (pTotal[a.id] - pTotal[b.id]) || ((outTeams.indexOf(a) - rrIdx + outTeams.length) % outTeams.length) - ((outTeams.indexOf(b) - rrIdx + outTeams.length) % outTeams.length));
         for (const t of sortedOut) {
-          const endD = placeBundleOnTeam(b, t, outDates, pAssigns, pLoad, pTotal, pDayLoc, true, isOutMonBlocked, '', '', xlCounterRef, pProvTripCnt);
+          const endD = placeBundleOnTeam(b, t, outDates, pAssigns, pLoad, pTotal, pDayLoc, true, isOutMonBlocked, '', '', xlCounterRef, pProvTripCnt, capDate);
           if (endD) {
             rrIdx = (rrIdx + 1) % Math.max(1, outTeams.length);
             if (endD > pOutEnd) pOutEnd = endD;
@@ -1723,7 +1783,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
         const candTeams = sortedTeams.length ? sortedTeams : teams;
         let placed = false;
         for (const t of candTeams) {
-          const endD = placeBundleOnTeam(b, t, jejuDates, pAssigns, pLoad, pTotal, pDayLoc, false, noMonBlock, '', '', xlCounterRef, pProvTripCnt);
+          const endD = placeBundleOnTeam(b, t, jejuDates, pAssigns, pLoad, pTotal, pDayLoc, false, noMonBlock, '', '', xlCounterRef, pProvTripCnt, capDate);
           if (endD) {
             if (endD > pLast) pLast = endD;
             placed = true;
@@ -1742,13 +1802,12 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
       return true;
     });
 
-    // PHASE 1A (PRIORITY): Pre-book Support Team (D조) consecutive 2-day provincial trips FIRST (월 2~3회, 회당 ~3개소 묶음)
+    // PHASE 1A: Pre-book Support Team (D조) consecutive 2-day provincial trips (월 2~3회, 회당 ~3~4개소) within deadline
     const supportTeams = teams.filter(t => t.isSupport && (t.maxProvPerMonth || 0) > 0 && Array.isArray(t.provDays) && t.provDays.length >= 2);
     const bookedBundleSet = new Set();
 
     supportTeams.forEach(dTeam => {
-      // Find consecutive 2-day provincial date pairs in selfDates (e.g. Thu+Fri)
-      const validProvDates = selfDates.filter(d => !isDateBlockedForTeam(d, dTeam, concepts, sandwichSet, true) && !isMonBlocked(d, dTeam, true));
+      const validProvDates = selfDates.filter(d => (!capDate || d <= capDate) && !isDateBlockedForTeam(d, dTeam, concepts, sandwichSet, true) && !isMonBlocked(d, dTeam, true));
       const pairsByMonth = {};
       for (let i = 0; i < validProvDates.length - 1; i++) {
         const d1 = validProvDates[i];
@@ -1756,42 +1815,33 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
         if (addDays(d1, 1) === d2 && (pLoad[dTeam.id][d1] || 0) === 0 && (pLoad[dTeam.id][d2] || 0) === 0) {
           const mk = d1.slice(0, 7);
           (pairsByMonth[mk] = pairsByMonth[mk] || []).push([d1, d2]);
-          i++; // avoid overlapping pair
+          i++;
         }
       }
 
-      // Select up to maxProvPerMonth (e.g. 2~3) evenly spaced 2-day pairs per month
       const chosenPairs = [];
       Object.keys(pairsByMonth).sort().forEach(mk => {
         const list = pairsByMonth[mk];
         const cap = Math.min(dTeam.maxProvPerMonth || 3, list.length);
-        if (cap === list.length) {
-          chosenPairs.push(...list);
-        } else {
-          for (let k = 0; k < cap; k++) {
-            const pickIdx = Math.floor(k * list.length / cap);
-            chosenPairs.push(list[pickIdx]);
-          }
+        if (cap === list.length) chosenPairs.push(...list);
+        else {
+          for (let k = 0; k < cap; k++) chosenPairs.push(list[Math.floor(k * list.length / cap)]);
         }
       });
 
-      // Candidate provincial bundles (non-metro, <= 1.0 day each so ~3 facilities fit cleanly in 2 days)
       const provCands = mainlandBundles.filter(b => !bookedBundleSet.has(b) && !METRO_SIDO.has(b.sido) && b.totalDays <= 1.05 && !b.items.some(x => x.days >= 2.0));
 
       for (const [d1, d2] of chosenPairs) {
-        // Respect D조 total weight quota (reserve at least 35% of D조 weight for near-Olympic metro facilities)
         const estSelfTotal = allMapped.filter(f => !f.isOut).reduce((s, f) => s + f.days, 0);
         const totW = teams.reduce((s, t) => s + (t.weight || 100), 0) || 100;
-        const dMaxQuota = estSelfTotal * ((dTeam.weight || 45) / totW);
-        if (pTotal[dTeam.id] + 2.0 > dMaxQuota * 1.08) break;
+        const dMaxQuota = estSelfTotal * ((dTeam.weight || 40) / totW);
+        if (pTotal[dTeam.id] + 2.0 > dMaxQuota * 1.05) break;
 
-        // Pick an anchor provincial bundle (prefer closer provinces like 강원·충북·충남·세종 first, then others)
         const availProv = provCands.filter(b => !bookedBundleSet.has(b));
         if (!availProv.length) break;
         availProv.sort((a, b) => haversine(OLYMPIC_HALL.lat, OLYMPIC_HALL.lng, a.lat, a.lng) - haversine(OLYMPIC_HALL.lat, OLYMPIC_HALL.lng, b.lat, b.lng));
         const anchor = availProv[0];
 
-        // Gather nearby bundles within 45km of anchor to form a tight 2-day (~1.6~2.0 days, ~3 facilities) cluster
         const cluster = [anchor];
         let sumD = anchor.totalDays;
         const nearPool = availProv
@@ -1806,11 +1856,10 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
           if (sumD >= 1.65) break;
         }
 
-        // Place cluster across [d1, d2]
         const pairDates = [d1, d2];
         let placedAny = false;
         for (const cb of cluster) {
-          const endD = placeBundleOnTeam(cb, dTeam, pairDates, pAssigns, pLoad, pTotal, pDayLoc, false, isMonBlocked, outCfg.startDate, pOutEnd, xlCounterRef, pProvTripCnt);
+          const endD = placeBundleOnTeam(cb, dTeam, pairDates, pAssigns, pLoad, pTotal, pDayLoc, false, isMonBlocked, outCfg.startDate, pOutEnd, xlCounterRef, pProvTripCnt, capDate);
           if (endD) {
             bookedBundleSet.add(cb);
             placedAny = true;
@@ -1823,7 +1872,6 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
 
     mainlandBundles = mainlandBundles.filter(b => !bookedBundleSet.has(b));
 
-    // Spread D-team dates across the full season (Feb~May & post-outsource) so near-radius facilities don't clump in Week 1
     const spreadDatesForSupport = (datesArr) => {
       if (datesArr.length <= 6) return datesArr;
       const byMonth = {};
@@ -1842,7 +1890,7 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     };
     const supportSpreadDates = spreadDatesForSupport(selfDates);
 
-    // PHASE 1B & 3: Remaining Mainland Self-inspection (Metro + Remaining Provinces)
+    // PHASE 1B & 3: A·B·C primary axis + sticky sido continuity + D support spread
     for (const b of mainlandBundles) {
       const rep = b.items[0];
       const minNorm = Math.min(...teams.map(t => pTotal[t.id] / (t.weight || 100)));
@@ -1855,16 +1903,22 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
         const prefA = matchesPref(rep, a) && (nA - minNorm < 3.5) ? -0.55 : 0;
         const prefB = matchesPref(rep, bTeam) && (nB - minNorm < 3.5) ? -0.55 : 0;
 
-        // D조: prioritize near-radius metro facilities (within nearRadiusKm of Olympic Hall)
+        const relayBonus = (concepts.c4RegionRelay !== false && isProvB) ? 0.65 : 0;
+        const stickyA = (isProvB && teamActiveSido[a.id] === b.sido) ? -relayBonus : 0;
+        const stickyB = (isProvB && teamActiveSido[bTeam.id] === b.sido) ? -relayBonus : 0;
+
+        const axisA = (!a.isSupport && isProvB) ? -0.22 : 0;
+        const axisB = (!bTeam.isSupport && isProvB) ? -0.22 : 0;
+
         const dNearBonusA = (a.isSupport && !isProvB && distFromOlympic <= (a.nearRadiusKm || 50)) ? -0.35 : 0;
         const dNearBonusB = (bTeam.isSupport && !isProvB && distFromOlympic <= (bTeam.nearRadiusKm || 50)) ? -0.35 : 0;
 
-        return (nA + prefA + dNearBonusA) - (nB + prefB + dNearBonusB);
+        return (nA + prefA + stickyA + axisA + dNearBonusA) - (nB + prefB + stickyB + axisB + dNearBonusB);
       });
 
       for (const t of sortedTeams) {
         const candD = (t.isSupport && !isProvB) ? supportSpreadDates : selfDates;
-        const endD = placeBundleOnTeam(b, t, candD, pAssigns, pLoad, pTotal, pDayLoc, false, isMonBlocked, outCfg.startDate, pOutEnd, xlCounterRef, pProvTripCnt);
+        const endD = placeBundleOnTeam(b, t, candD, pAssigns, pLoad, pTotal, pDayLoc, false, isMonBlocked, outCfg.startDate, pOutEnd, xlCounterRef, pProvTripCnt, capDate);
         if (endD) {
           if (endD > pLast) pLast = endD;
           break;
@@ -1875,15 +1929,24 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
   }
 
   let allowedMons = new Set();
-  let finalRun = runPass(allowedMons);
-  if (concepts.c1MonSoft && finalRun.pLast > sd.endDate) {
-    const trailingMons = allCandDates.filter(d => getDow(d) === 1 && d <= sd.endDate).reverse();
+  let finalRun = runPass(allowedMons, true);
+  if (concepts.c1MonSoft) {
+    const trailingMons = allCandDates.filter(d => getDow(d) === 1 && d <= deadlineStr).reverse();
     for (const mon of trailingMons) {
+      if (Object.keys(finalRun.pAssigns).length >= RAW_FACILITIES.length) break;
       allowedMons.add(mon);
-      finalRun = runPass(allowedMons);
-      if (finalRun.pLast <= sd.endDate) break;
+      finalRun = runPass(allowedMons, true);
     }
   }
+  if (Object.keys(finalRun.pAssigns).length < RAW_FACILITIES.length) {
+    const overflowRun = runPass(allowedMons, false);
+    Object.entries(overflowRun.pAssigns).forEach(([fid, a]) => {
+      if (!finalRun.pAssigns[fid]) finalRun.pAssigns[fid] = a;
+    });
+    if (overflowRun.pLast > finalRun.pLast) finalRun.pLast = overflowRun.pLast;
+    if (overflowRun.pOutEnd > finalRun.pOutEnd) finalRun.pOutEnd = overflowRun.pOutEnd;
+  }
+
   Object.assign(assigns, finalRun.pAssigns);
   lastDate = finalRun.pLast;
   outEndDate = finalRun.pOutEnd;
@@ -2977,12 +3040,17 @@ function createSetFromMapSelection() {
   state.customSets.forEach(cs => { cs.facIds = cs.facIds.filter(id => !ids.includes(id)); });
   state.customSets = state.customSets.filter(cs => cs.facIds.length >= 2);
   const cols = ['#0d9488','#4f46e5','#db2777','#d97706','#0284c7'];
+  const uid = 'M_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+  if (!state.excludedAutoSetIds) state.excludedAutoSetIds = {};
+  ids.forEach(id => { state.excludedAutoSetIds[id] = true; });
   state.customSets.push({
-    id: 'M' + (state.customSets.length + 1),
+    id: uid,
     name,
     color: cols[state.customSets.length % cols.length],
     facIds: ids
   });
+  csSelectedIds.clear();
+  if (document.getElementById('csNewName')) document.getElementById('csNewName').value = '';
   addLog('지도세트생성', `${name} (${ids.length}개소)`);
   mapSetSelection.clear();
   if (document.getElementById('mapSetNewName')) document.getElementById('mapSetNewName').value = '';
@@ -3808,12 +3876,17 @@ function createCustomSetFromUI() {
   state.customSets.forEach(cs => { cs.facIds = cs.facIds.filter(id => !ids.includes(id)); });
   state.customSets = state.customSets.filter(cs => cs.facIds.length >= 2);
   const cols = ['#0d9488','#4f46e5','#db2777','#d97706','#0284c7'];
+  const uid = 'M_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+  if (!state.excludedAutoSetIds) state.excludedAutoSetIds = {};
+  ids.forEach(id => { state.excludedAutoSetIds[id] = true; });
   state.customSets.push({
-    id: 'M' + (state.customSets.length + 1),
+    id: uid,
     name,
     color: cols[state.customSets.length % cols.length],
     facIds: ids
   });
+  csSelectedIds.clear();
+  if (document.getElementById('csNewName')) document.getElementById('csNewName').value = '';
   addLog('수동세트생성', `${name} (${ids.length}개소)`);
   saveState(); renderAll(); openCustomSetManager();
   toast(`🏢 [${name}] 수동 세트가 생성되었습니다.`);
@@ -4146,6 +4219,8 @@ function openSettings(tabIdx) {
   document.getElementById('c1MonSoft').checked = state.concepts.c1MonSoft !== false;
   document.getElementById('cLockConfirmed').checked = state.concepts.cLockConfirmed !== false;
   document.getElementById('cComplexSameTeam').checked = state.concepts.cComplexSameTeam !== false;
+  document.getElementById('c10kmAutoSet').checked = state.concepts.c10kmAutoSet !== false;
+  document.getElementById('c10kmExcludeSeoul').checked = state.concepts.c10kmExcludeSeoul !== false;
   document.getElementById('c3Cluster').checked = state.concepts.c3Cluster;
   document.getElementById('c4RegionRelay').checked = state.concepts.c4RegionRelay !== false;
   document.getElementById('jejuEnabled').checked = !!(curSeason().jejuWeek?.enabled);
@@ -4230,6 +4305,8 @@ function runAutoScheduleFromUI() {
     c1Fri: document.getElementById('c1Fri').checked,
     c1MonSoft: document.getElementById('c1MonSoft').checked,
     cComplexSameTeam: document.getElementById('cComplexSameTeam').checked,
+    c10kmAutoSet: document.getElementById('c10kmAutoSet').checked,
+    c10kmExcludeSeoul: document.getElementById('c10kmExcludeSeoul').checked,
     c3Cluster: document.getElementById('c3Cluster').checked,
     c4RegionRelay: document.getElementById('c4RegionRelay').checked
   };
