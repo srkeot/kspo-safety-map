@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.3 설날주간제외·지역세트)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.5 시·도단위집중·금요수동이동)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -279,7 +279,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v11.3 설날주간제외·지역세트</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v11.5 시·도단위집중·금요수동이동</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -573,7 +573,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
         <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0;background:#f8fafc;padding:12px;border-radius:8px;">
           <label style="color:#059669;font-weight:700;"><input type="checkbox" id="cLockConfirmed" checked /> <b>[확정 일정 보호] '확정' 상태 일정 고정:</b> 이미 확정된 시설은 잠그고, 초안·협의중 시설만 빈 칸에 재배치</label>
           <label style="color:#1d4ed8;font-weight:700;"><input type="checkbox" id="c0MetroFirst" checked /> <b>[초반 수도권 우선] 서울 → 경기·인천 우선 소화:</b> 점검 초창기에 서울 및 인근 수도권 시설을 먼저 쳐낸 뒤 지방 출장으로 전환</label>
-          <label><input type="checkbox" id="c1Fri" checked /> <b>[금요일 내근 1원칙]</b> 기본 금요일은 사무실 복귀 (단, D조 등 금요일 지방출장 허용 조는 예외)</label>
+          <label><input type="checkbox" id="c1Fri" checked /> <b>[금요일 내근 1원칙]</b> 자동배치 시 기본 금요일 제외 (단, 수동 드래그·이동으로 금요일 배치 가능)</label>
           <label style="color:#0369a1;font-weight:700;"><input type="checkbox" id="c1MonSoft" checked /> <b>[월요일 내근(화·수·목 점검) + 막판 자동확장]:</b> 기본 화·수·목 3일만 현장점검하되, 목표 마감일까지 못 끝날 경우 마지막 주간들부터 월·화·수·목으로 자동 확장</label>
           <label style="color:#047857;font-weight:700;"><input type="checkbox" id="c4RegionRelay" checked /> <b>[권역 동시 집중 투입] 전 조 합동 릴레이:</b> 지방 출장 시 같은 권역을 집중 소화 후 다음 권역 이동</label>
           <label style="color:#92400e;font-weight:700;"><input type="checkbox" id="cComplexSameTeam" checked /> <b>[복합시설 동일 조 전담 배치] 반경 150m 세트 묶음:</b> 같은 부지·건물은 한 개 조가 전담 배치</label>
@@ -1516,11 +1516,14 @@ function buildOrderedBundles(list, useMetro, useRelay, useGps, useComplexSameTea
 
   const buckets = new Map();
   preClusters.forEach(c => {
-    const k = `${useMetro ? c.metroRank : 0}_${useRelay ? c.regRank : 0}`;
+    const mKey = useMetro ? String(c.metroRank) : '0';
+    const rKey = useRelay ? String(c.regRank).padStart(2, '0') : '00';
+    const sKey = useRelay ? c.sido : 'ALL';
+    const k = `${mKey}_${rKey}_${sKey}`;
     if (!buckets.has(k)) buckets.set(k, []);
     buckets.get(k).push(c);
   });
-  const keys = [...buckets.keys()].sort();
+  const keys = [...buckets.keys()].sort((a, b) => a.localeCompare(b, 'ko'));
   const orderedBundles = [];
 
   keys.forEach(k => {
@@ -1940,36 +1943,49 @@ function simulateSchedule(seasonKey, concepts, startDateStr, customOutCfg) {
     };
     const supportSpreadDates = spreadDatesForSupport(selfDates);
 
-    // PHASE 1B & 3: A·B·C primary axis + sticky sido continuity + D support spread
+        // PHASE 1B & 3: A·B·C primary axis + strong sido continuity + D support spread
+    const remainingSidoCounts = {};
+    mainlandBundles.forEach(mb => {
+      if (!METRO_SIDO.has(mb.sido)) {
+        remainingSidoCounts[mb.sido] = (remainingSidoCounts[mb.sido] || 0) + 1;
+      }
+    });
+
     for (const b of mainlandBundles) {
       const rep = b.items[0];
       const minNorm = Math.min(...teams.map(t => pTotal[t.id] / (t.weight || 100)));
       const isProvB = !METRO_SIDO.has(b.sido);
       const distFromOlympic = haversine(OLYMPIC_HALL.lat, OLYMPIC_HALL.lng, b.lat, b.lng);
 
-      const sortedTeams = [...teams].sort((a, bTeam) => {
-        const nA = pTotal[a.id] / (a.weight || 100);
-        const nB = pTotal[bTeam.id] / (bTeam.weight || 100);
-        const prefA = matchesPref(rep, a) && (nA - minNorm < 3.5) ? -0.55 : 0;
-        const prefB = matchesPref(rep, bTeam) && (nB - minNorm < 3.5) ? -0.55 : 0;
+      const scoreTeamForBundle = (t) => {
+        const nT = pTotal[t.id] / (t.weight || 100);
+        const prefPenalty = matchesPref(rep, t) && (nT - minNorm < 3.5) ? -0.55 : 0;
 
-        const relayBonus = (concepts.c4RegionRelay !== false && isProvB) ? 0.65 : 0;
-        const stickyA = (isProvB && teamActiveSido[a.id] === b.sido) ? -relayBonus : 0;
-        const stickyB = (isProvB && teamActiveSido[bTeam.id] === b.sido) ? -relayBonus : 0;
+        let relayAdj = 0;
+        if (concepts.c4RegionRelay !== false && isProvB) {
+          if (teamActiveSido[t.id] === b.sido) {
+            // Same sido as current active provincial sido -> strong continuation bonus
+            relayAdj -= 1.35;
+          } else if (teamActiveSido[t.id] && remainingSidoCounts[teamActiveSido[t.id]] > 0) {
+            // Team still has remaining bundles in its current provincial sido -> keep finishing current sido first
+            relayAdj += 1.15;
+          }
+        }
 
-        const axisA = (!a.isSupport && isProvB) ? -0.22 : 0;
-        const axisB = (!bTeam.isSupport && isProvB) ? -0.22 : 0;
+        // A, B, C primary axis for provincial/general sets
+        const axisAdj = (!t.isSupport && isProvB) ? -0.35 : 0;
+        const dNearAdj = (t.isSupport && !isProvB && distFromOlympic <= (t.nearRadiusKm || 50)) ? -0.35 : 0;
 
-        const dNearBonusA = (a.isSupport && !isProvB && distFromOlympic <= (a.nearRadiusKm || 50)) ? -0.35 : 0;
-        const dNearBonusB = (bTeam.isSupport && !isProvB && distFromOlympic <= (bTeam.nearRadiusKm || 50)) ? -0.35 : 0;
+        return nT + prefPenalty + relayAdj + axisAdj + dNearAdj;
+      };
 
-        return (nA + prefA + stickyA + axisA + dNearBonusA) - (nB + prefB + stickyB + axisB + dNearBonusB);
-      });
+      const sortedTeams = [...teams].sort((a, bTeam) => scoreTeamForBundle(a) - scoreTeamForBundle(bTeam));
 
       for (const t of sortedTeams) {
         const candD = (t.isSupport && !isProvB) ? supportSpreadDates : selfDates;
         const endD = placeBundleOnTeam(b, t, candD, pAssigns, pLoad, pTotal, pDayLoc, false, isMonBlocked, outCfg.startDate, pOutEnd, xlCounterRef, pProvTripCnt, capDate);
         if (endD) {
+          if (isProvB && remainingSidoCounts[b.sido] > 0) remainingSidoCounts[b.sido]--;
           if (endD > pLast) pLast = endD;
           break;
         }
@@ -2711,7 +2727,7 @@ function executePayloadDrop(payload, teamId, dateStr, isOutRow) {
   const team = allTeams.find(t => t.id === teamId);
   if (eff >= 2.0) {
     const d2 = addDays(dateStr, 1);
-    if (isDateBlockedForTeam(d2, team, state.concepts)) {
+    if (isDateBlockedForTeam(d2, team, state.concepts) && getDow(d2) !== 5) {
       toast('❌ 2일 소요 시설은 다음 날이 주말·불가일이라 배치할 수 없습니다.');
       return;
     }
@@ -2748,9 +2764,10 @@ function commitMove(fid, teamId, dateStr, isOutRow, wasConfirmed) {
     isOutsource: !!isOutRow,
     ...(keepStaffDay ? { staffDay: keepStaffDay } : {})
   };
-  addLog(wasConfirmed ? '확정일정변경' : '일정이동', `${f.name}: ${prev?prev.date:'미배정'} → ${dateStr} (${teamId})`);
+  const friNote = (getDow(dateStr) === 5 && state.concepts?.c1Fri) ? ' (금요내근 수동배치)' : '';
+  addLog(wasConfirmed ? '확정일정변경' : '일정이동', `${f.name}: ${prev?prev.date:'미배정'} → ${dateStr} (${teamId})${friNote}`);
   saveState(); renderAll();
-  toast(`✅ ${f.name} → ${dateStr} 이동 완료`);
+  toast(`✅ ${f.name} → ${dateStr} 이동 완료${friNote}`);
 }
 
 function commitSetMove(gid, fids, teamId, startDateStr, isOutRow) {
@@ -2770,7 +2787,9 @@ function commitSetMove(gid, fids, teamId, startDateStr, isOutRow) {
   const nextValidDay = (d) => {
     let cand = d;
     for (let i = 0; i < 40; i++) {
-      if (!isDateBlockedForTeam(cand, team, state.concepts, sandwichSet, false)) return cand;
+      const dow = getDow(cand);
+      const isHardOff = dow === 0 || dow === 6 || state.blockedDates.includes(cand) || sandwichSet.has(cand);
+      if (!isHardOff) return cand;
       cand = addDays(cand, 1);
     }
     return d;
