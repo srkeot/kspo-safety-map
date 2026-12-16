@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.5 시·도단위집중·금요수동이동)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.7 미배정보관함빼두기·지역일정요약)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -171,7 +171,12 @@ table.cal td.unavail-cell.type-paused{background:#f5f3ff;color:#6d28d9;}
 .wk-lock-btn.locked{background:#0f766e;color:#fff;border-color:#0f766e;}
 
 /* Unassigned Tray */
-.tray{display:flex;flex-wrap:wrap;gap:4px;max-height:125px;overflow-y:auto;padding:7px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;margin-top:6px;}
+.tray{display:flex;flex-wrap:wrap;gap:5px;max-height:155px;overflow-y:auto;padding:8px;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:8px;margin-top:6px;transition:.15s;}
+.tray.drag-over{background:#fef3c7 !important;border-color:#d97706 !important;box-shadow:0 0 0 3px rgba(217,119,6,.2);}
+.pill-unassign-btn{border:none;background:transparent;color:#94a3b8;font-size:10px;font-weight:800;padding:0 2px;line-height:1;flex-shrink:0;border-radius:3px;}
+.pill-unassign-btn:hover{background:#fee2e2;color:#dc2626;}
+.tray-set-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:5px;font-size:11px;font-weight:700;border:1px solid #cbd5e1;background:#fffbeb;cursor:grab;line-height:1.3;}
+.tray-set-chip:hover{border-color:#2563eb;box-shadow:0 1px 3px rgba(0,0,0,.12);}
 
 /* Map */
 .map-layout{display:grid;grid-template-columns:1fr 350px;gap:12px;}
@@ -279,7 +284,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v11.5 시·도단위집중·금요수동이동</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v11.7 미배정보관함빼두기·지역일정요약</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -376,10 +381,16 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 
     <div class="cal-wrap" id="calWrap"></div>
 
-    <!-- Unassigned Tray with Filtering (Req 6) -->
-    <div class="card" style="margin-top:8px;padding:10px 12px;">
+    <!-- Unassigned Tray with Filtering & Drop-to-Unassign -->
+    <div class="card" style="margin-top:8px;padding:10px 12px;"
+      ondragover="event.preventDefault();document.getElementById('unassignedTray').classList.add('drag-over')"
+      ondragleave="if(!this.contains(event.relatedTarget))document.getElementById('unassignedTray').classList.remove('drag-over')"
+      ondrop="onDropToUnassigned(event)">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
-        <b id="unassignedTitle">미배정 시설 (0개소)</b>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <b id="unassignedTitle">미배정 시설 (0개소)</b>
+          <span style="font-size:11px;color:#64748b;">💡 달력 카드·세트의 <b>×</b> 버튼이나 여기로 드래그하면 임시 보관(미배정) 후 다른 달에 바로 끌어넣을 수 있습니다.</span>
+        </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
           <select id="trayFilterSido" onchange="renderUnassignedTray()" style="font-size:11px;padding:3px 6px;"><option value="ALL">전체 시도</option></select>
           <select id="trayFilterCat" onchange="renderUnassignedTray()" style="font-size:11px;padding:3px 6px;">
@@ -403,6 +414,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
   <!-- 2. MAP -->
   <section id="panel-map" class="panel">
     <div id="mapBanner" class="map-banner">지도 엔진 초기화 중...</div>
+    <div id="mapRegionScheduleBox" style="display:none;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #1d4ed8;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:12px;"></div>
     <div class="card" style="padding:10px 12px;margin-bottom:8px;">
       <div class="chip-bar" id="sidoChips"></div>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
@@ -2317,7 +2329,7 @@ function checkSameDayDistWarning(items) {
 function renderUnassignedTray() {
   const sd = curSeason();
   const unassignedAll = RAW_FACILITIES.filter(f => !sd.assignments[f.id]);
-  document.getElementById('unassignedTitle').textContent = `미배정 시설 (${unassignedAll.length}개소)`;
+  document.getElementById('unassignedTitle').textContent = `미배정 보관함 (${unassignedAll.length}개소)`;
 
   const sidoSel = document.getElementById('trayFilterSido');
   if (sidoSel && sidoSel.options.length <= 1) {
@@ -2340,14 +2352,44 @@ function renderUnassignedTray() {
     return true;
   });
 
-  document.getElementById('unassignedTray').innerHTML = unassignedAll.length === 0
-    ? '<span style="color:var(--ok);font-weight:700;">✅ 350개소 전체 배정 완료!</span>'
-    : (filtered.length
-      ? filtered.map(f => {
-          const isOut = isOutsourceTarget(f, sd.outsource);
-          return `<div class="fac-pill" style="width:auto;" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})"><i class="dot dot-초안"></i>${isOut?'<span class="tag-mini tag-out">용역</span>':''}[${f.sido}] ${esc(f.name)} (${getEffort(f.id,isOut)}일)</div>`;
-        }).join('')
-      : '<span style="color:var(--muted);font-size:11.5px;">필터 조건에 해당하는 미배정 시설이 없습니다.</span>');
+  if (unassignedAll.length === 0) {
+    document.getElementById('unassignedTray').innerHTML = '<span style="color:var(--ok);font-weight:700;">✅ 350개소 전체 배정 완료! (일정을 잠시 빼두려면 달력 카드를 이곳으로 드래그하거나 × 버튼을 누르세요)</span>';
+    return;
+  }
+  if (!filtered.length) {
+    document.getElementById('unassignedTray').innerHTML = '<span style="color:var(--muted);font-size:11.5px;">필터 조건에 해당하는 미배정 시설이 없습니다.</span>';
+    return;
+  }
+
+  // Group unassigned members belonging to the same complex set so a set can be dragged back onto any month in one go!
+  const cMeta = getComplexMeta();
+  const used = new Set();
+  const chunks = [];
+
+  filtered.forEach(f => {
+    if (used.has(f.id)) return;
+    const cm = cMeta[f.id];
+    if (cm) {
+      const mates = filtered.filter(o => !used.has(o.id) && cMeta[o.id]?.gid === cm.gid);
+      if (mates.length >= 2) {
+        mates.forEach(m => used.add(m.id));
+        const totEff = mates.reduce((s, m) => s + getEffort(m.id, isOutsourceTarget(m, sd.outsource)), 0);
+        const namesTxt = mates.map(m => m.name).join(' + ');
+        chunks.push(`<div class="tray-set-chip" style="border-left:3.5px solid ${cm.color};background:${cm.color}12;" draggable="true" ondragstart="onDragStartSet(event,'${cm.gid}')" onclick="openSetModal('${cm.gid}')" title="드래그: 세트 전체 달력에 배치 · 클릭: 세트 상세 (${esc(namesTxt)})">
+          <span style="color:${cm.color};font-weight:800;">⠿ 🏢 ${esc(cm.label||cm.gid)} (${mates.length}/${cm.total})</span>
+          <span style="color:#334155;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(namesTxt)}</span>
+          <span style="color:#64748b;font-size:10px;">(${totEff.toFixed(2).replace(/\.00$/,'')}일)</span>
+        </div>`);
+        return;
+      }
+    }
+    used.add(f.id);
+    const isOut = isOutsourceTarget(f, sd.outsource);
+    const setTag = cm ? `<span class="tag-mini" style="background:${cm.color}18;color:${cm.color};border:1px solid ${cm.color}66;">${esc(cm.label||cm.gid)}</span>` : '';
+    chunks.push(`<div class="fac-pill" style="width:auto;" draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})"><i class="dot dot-초안"></i>${isOut?'<span class="tag-mini tag-out">용역</span>':''}${setTag}[${f.sido}] ${esc(f.name)} (${getEffort(f.id,isOut)}일)</div>`);
+  });
+
+  document.getElementById('unassignedTray').innerHTML = chunks.join('');
 }
 
 function openSetModal(gid) {
@@ -2471,7 +2513,7 @@ function renderOnePill(it, sd, q, team, insideBox) {
     const roleLbl = isOutOnly ? '단독' : '체시';
     const roleCls = isOutOnly ? 'tag-only' : 'tag-staff';
     return `<div class="${oCls}" ${setStyle} ${setAttr} draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(tip)}">
-      <i class="dot dot-${st}"></i>${catBadge}${pinBadge}<span class="tag-mini ${roleCls}">${roleLbl}</span>${setBadge}<span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>${locBadge}
+      <i class="dot dot-${st}"></i>${catBadge}${pinBadge}<span class="tag-mini ${roleCls}">${roleLbl}</span>${setBadge}<span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>${locBadge}<button class="pill-unassign-btn" title="미배정 보관함으로 빼기" onclick="event.stopPropagation();unassignSingle(${f.id})">×</button>
     </div>`;
   }
 
@@ -2486,7 +2528,7 @@ function renderOnePill(it, sd, q, team, insideBox) {
   ].join(' ');
   const outBadge = isOutOnly ? '<span class="tag-mini tag-only">단독</span>' : (it.isOut ? '<span class="tag-mini tag-staff">체시</span>' : '');
   return `<div class="${cls}" ${setStyle} ${setAttr} draggable="true" ondragstart="onDragStart(event,${f.id})" onclick="event.stopPropagation();openFacModal(${f.id})" title="${esc(tip)}">
-    <i class="dot dot-${st}"></i>${catBadge}${pinBadge}${outBadge}${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}${setBadge}<span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>${locBadge}
+    <i class="dot dot-${st}"></i>${catBadge}${pinBadge}${outBadge}${prefHit ? '<span class="tag-mini tag-pref">선호</span>' : ''}${setBadge}<span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>${locBadge}<button class="pill-unassign-btn" title="미배정 보관함으로 빼기" onclick="event.stopPropagation();unassignSingle(${f.id})">×</button>
   </div>`;
 }
 
@@ -2515,7 +2557,7 @@ function renderCellPills(items, sd, q, team) {
       });
       if (mates.length >= 2) {
         out += `<div class="set-group-box" data-set-gid="${cm.gid}" style="border-left-color:${cm.color};background:${cm.color}0d;" onmouseenter="hlSet('${cm.gid}',true)" onmouseleave="hlSet('${cm.gid}',false)">
-          <div class="set-group-hdr set-click" draggable="true" ondragstart="onDragStartSet(event,'${cm.gid}')" style="color:${cm.color};" title="드래그: 세트 일괄이동 · 클릭: 상세보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')"><span>⠿ 🏢 ${esc(cm.label||cm.gid)} (${mates.length}/${cm.total})</span></div>
+          <div class="set-group-hdr set-click" draggable="true" ondragstart="onDragStartSet(event,'${cm.gid}')" style="color:${cm.color};" title="드래그: 세트 일괄이동 · 클릭: 상세보기" onclick="event.stopPropagation();openSetModal('${cm.gid}')"><span>⠿ 🏢 ${esc(cm.label||cm.gid)} (${mates.length}/${cm.total})</span><button class="pill-unassign-btn" title="세트 전체 미배정 보관함으로 빼기" onclick="event.stopPropagation();unassignSet('${cm.gid}')">×</button></div>
           ${mates.map(m => renderOnePill(m, sd, q, team, true)).join('')}
         </div>`;
         return;
@@ -2609,7 +2651,11 @@ function showDragFloatBar(label) {
     weeks.map((wk, idx) => `<span class="dfb-pill"
       ondragover="event.preventDefault();this.classList.add('drag-hover')"
       ondragleave="this.classList.remove('drag-hover')"
-      ondrop="onDropToWeekQuick(event,'${wk[0]}')">${idx+1}주차 (${wk[0].slice(5)}~)</span>`).join('');
+      ondrop="onDropToWeekQuick(event,'${wk[0]}')">${idx+1}주차 (${wk[0].slice(5)}~)</span>`).join('') +
+    `<span class="dfb-pill" style="background:#78350f;border-color:#f59e0b;color:#fef3c7;"
+      ondragover="event.preventDefault();this.classList.add('drag-hover')"
+      ondragleave="this.classList.remove('drag-hover')"
+      ondrop="onDropToUnassigned(event)">📥 미배정 보관함으로 빼기</span>`;
 
   bar.classList.add('active');
   startDragAutoScroll();
@@ -2702,6 +2748,46 @@ function onDropToWeekQuick(e, weekMon) {
   const teamId = prev?.teamId || state.teams[0].id;
   const isOutRow = teamId.startsWith('O');
   executePayloadDrop(payload, teamId, d, isOutRow);
+}
+
+function unassignSingle(fid) {
+  const sd = curSeason();
+  const f = RAW_FACILITIES.find(x => x.id === Number(fid));
+  const prev = sd.assignments[fid];
+  if (!f || !prev) return;
+  if (normStatus(sd.statuses[fid]) === '확정') {
+    if (!confirm(`'${f.name}'은(는) 이미 '확정' 상태입니다. 일정을 해제하고 미배정 보관함으로 뺄까요?`)) return;
+  }
+  pushUndo();
+  delete sd.assignments[fid];
+  addLog('미배정보관', `${f.name} (${prev.date} ${prev.teamId} → 미배정 보관함)`);
+  saveState(); renderAll();
+  toast(`📥 ${f.name} → 미배정 보관함으로 이동 (원하는 달에서 끌어넣으세요)`);
+}
+
+function unassignSet(gid) {
+  const sd = curSeason();
+  const cMeta = getComplexMeta();
+  const fids = RAW_FACILITIES.filter(f => cMeta[f.id]?.gid === gid && sd.assignments[f.id]).map(f => f.id);
+  if (!fids.length) return;
+  const hasConfirmed = fids.some(id => normStatus(sd.statuses[id]) === '확정');
+  if (hasConfirmed && !confirm(`${gid} 세트 내 '확정' 상태 시설이 포함되어 있습니다. 세트 전체를 미배정 보관함으로 뺄까요?`)) return;
+  pushUndo();
+  fids.forEach(id => { delete sd.assignments[id]; });
+  addLog('세트미배정보관', `${gid} 복합세트 (${fids.length}개소 → 미배정 보관함)`);
+  saveState(); renderAll();
+  toast(`📥 ${gid} 세트 (${fids.length}개소) → 미배정 보관함으로 이동`);
+}
+
+function onDropToUnassigned(e) {
+  e.preventDefault();
+  const tray = document.getElementById('unassignedTray');
+  if (tray) tray.classList.remove('drag-over');
+  const payload = parseDragPayload(e);
+  cleanupDragUI();
+  if (!payload) return;
+  if (payload.type === 'set') unassignSet(payload.gid);
+  else if (payload.fid) unassignSingle(payload.fid);
 }
 
 function onDropCell(e, teamId, dateStr, isOutRow) {
@@ -3392,6 +3478,7 @@ function renderMapMarkers() {
     }
   }
 
+  renderRegionSeasonSummary(filtered);
   const selAnchor = mapSetSelection.size ? RAW_FACILITIES.find(x => x.id === [...mapSetSelection][0]) : null;
   document.getElementById('mapSideList').innerHTML = `<div style="font-weight:800;margin-bottom:6px;">표시 시설 (${filtered.length}개소) ${mapSetMode?'<span style="color:#d97706;font-size:11px;">· 클릭하여 세트 선택</span>':''}</div>` +
     filtered.slice(0, 150).map(f => {
@@ -3412,6 +3499,81 @@ function renderMapMarkers() {
         <div style="font-size:11px;color:var(--muted);">${esc(f.cat)} · ${esc(f.sido+' '+f.sigungu)} · ${f.area.toLocaleString()}㎡ · ${a?a.date+' ('+a.teamId+')':'미배정'}${distStr}</div>
       </div>`;
     }).join('');
+}
+
+function renderRegionSeasonSummary(filtered) {
+  const box = document.getElementById('mapRegionScheduleBox');
+  if (!box) return;
+  if (selectedSido === '전체') {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  const sd = curSeason();
+  const allTeams = [...state.teams, ...(sd.outsource.enabled ? getOutsourceTeams(sd.outsource) : [])];
+  const teamLabel = (tid) => {
+    const t = allTeams.find(x => x.id === tid);
+    return t ? t.name : tid;
+  };
+
+  const byTeam = {};
+  let unassignedCnt = 0;
+  filtered.forEach(f => {
+    const a = sd.assignments[f.id];
+    if (!a || !a.date) { unassignedCnt++; return; }
+    const k = a.teamId;
+    if (!byTeam[k]) byTeam[k] = { teamId: k, dates: new Set(), cnt: 0, isOut: !!a.isOutsource };
+    byTeam[k].cnt++;
+    byTeam[k].dates.add(a.date);
+    if (getEffort(f.id, a.isOutsource) >= 2.0) byTeam[k].dates.add(addDays(a.date, 1));
+  });
+
+  const compressRanges = (dateSet) => {
+    const sorted = [...dateSet].sort();
+    if (!sorted.length) return '-';
+    const ranges = [];
+    let s = sorted[0], e = sorted[0];
+    for (let i = 1; i < sorted.length; i++) {
+      const d = sorted[i];
+      // Group consecutive days or within same week (<=3 calendar days gap) for clean reading
+      const gap = Math.round((parseDate(d) - parseDate(e)) / 86400000);
+      if (gap <= 2 && s.slice(0, 7) === d.slice(0, 7)) {
+        e = d;
+      } else {
+        ranges.push(s === e ? s.slice(5) : `${s.slice(5)}~${e.slice(5)}`);
+        s = e = d;
+      }
+    }
+    ranges.push(s === e ? s.slice(5) : `${s.slice(5)}~${e.slice(5)}`);
+    return ranges.slice(0, 4).join(', ') + (ranges.length > 4 ? ` 외 ${ranges.length - 4}건` : '');
+  };
+
+  const rows = Object.values(byTeam).sort((a, b) => {
+    const firstA = [...a.dates].sort()[0] || '9999';
+    const firstB = [...b.dates].sort()[0] || '9999';
+    return firstA.localeCompare(firstB) || a.teamId.localeCompare(b.teamId);
+  });
+
+  const chipsHtml = rows.length ? rows.map(r => {
+    const rTxt = compressRanges(r.dates);
+    const firstD = [...r.dates].sort()[0] || '';
+    return `<button style="padding:3px 8px;font-size:11px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;display:inline-flex;align-items:center;gap:4px;" onclick="document.getElementById('mapFilterTeam').value='${r.teamId}';renderMapMarkers()" title="클릭: ${esc(teamLabel(r.teamId))} 필터">
+      <b>${esc(teamLabel(r.teamId))}</b>
+      <span style="color:#1d4ed8;font-weight:700;">${esc(rTxt)}</span>
+      <span style="color:#64748b;">(${r.cnt}건)</span>
+      ${firstD ? `<span style="color:#059669;font-size:10px;font-weight:700;" onclick="event.stopPropagation();currentMonth='${firstD.slice(0,7)}';switchTab('cal',document.querySelectorAll('.tab-btn')[0]);renderCalendar()">📅</span>` : ''}
+    </button>`;
+  }).join('') : '<span style="color:#64748b;font-size:11.5px;">배정된 일정이 없습니다.</span>';
+
+  box.style.display = 'block';
+  box.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+    <div>
+      <b style="color:#1e3a8a;">📍 ${esc(selectedSido)} (${esc(state.season)} 시즌) 조별 일정 요약</b>
+      <span style="font-size:11px;color:#64748b;margin-left:6px;">대상 ${filtered.length}개소 · 미배정 ${unassignedCnt}개소 (조 클릭 시 지도 필터 · 📅 클릭 시 달력 이동)</span>
+    </div>
+    <button style="padding:2px 7px;font-size:10.5px;" onclick="selectedSido='전체';renderMapUI();renderMapMarkers()">전체 보기</button>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${chipsHtml}</div>`;
 }
 
 function focusMapFac(fid) {
