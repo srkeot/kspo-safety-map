@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.1 10km근거리·A·B·C권역축)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.2 지역·구별세트·용역1)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -279,7 +279,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v11.1 10km근거리·A·B·C권역축</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v11.2 지역·구별세트·용역1</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -578,8 +578,8 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
           <label style="color:#047857;font-weight:700;"><input type="checkbox" id="c4RegionRelay" checked /> <b>[권역 동시 집중 투입] 전 조 합동 릴레이:</b> 지방 출장 시 같은 권역을 집중 소화 후 다음 권역 이동</label>
           <label style="color:#92400e;font-weight:700;"><input type="checkbox" id="cComplexSameTeam" checked /> <b>[복합시설 동일 조 전담 배치] 반경 150m 세트 묶음:</b> 같은 부지·건물은 한 개 조가 전담 배치</label>
           <div style="margin-left:20px;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:7px;display:flex;flex-direction:column;gap:5px;">
-            <label style="color:#92400e;font-weight:700;font-size:12px;"><input type="checkbox" id="c10kmAutoSet" checked /> <b>[10km 근거리 자동세트]</b> 차량 근거리(10km 이내·최대 4개소/2.0일) 인접 시설 자동 묶음</label>
-            <label style="color:#78350f;font-weight:600;font-size:11.5px;margin-left:18px;"><input type="checkbox" id="c10kmExcludeSeoul" checked /> 서울 도심은 10km 자동 묶음에서 제외 (지방·근교 중심 스마트 분리)</label>
+            <label style="color:#92400e;font-weight:700;font-size:12px;"><input type="checkbox" id="c10kmAutoSet" checked /> <b>[지역·구별 근거리 자동세트]</b> 동일 시군구 우선(수도권 5km · 지방 10km · 최대 4개소/2.0일 · 용역은 '용역1, 2...')</label>
+            <label style="color:#78350f;font-weight:600;font-size:11.5px;margin-left:18px;"><input type="checkbox" id="c10kmExcludeSeoul" checked /> 서울 구별 자동 묶음 제외 (체크 해제 시 서울 자치구별 3km 이내 분리)</label>
           </div>
           <label><input type="checkbox" id="c3Cluster" checked /> <b>[GPS 최단거리 동선 최적화]:</b> 권역 내에서 실제 위·경도 최단거리(최근접 이웃) 순으로 연속 배치</label>
         </div>
@@ -880,10 +880,8 @@ document.addEventListener('click', (e) => {
 
 // Dynamic 150m complex facility sets separated by Self (S1..) vs Outsource (용1..)
 function getComplexMeta(customOutCfg) {
-  const palette150Self = ['#d97706','#0284c7','#059669','#ea580c','#0d9488','#4f46e5'];
-  const palette150Out  = ['#7c3aed','#9333ea','#db2777','#6d28d9','#c026d3'];
-  const palette10kSelf = ['#0891b2','#15803d','#b45309','#4338ca','#0f766e','#be185d'];
-  const palette10kOut  = ['#6d28d9','#9d174d','#5b21b6','#a21caf'];
+  const paletteSelf = ['#d97706','#0284c7','#059669','#ea580c','#0d9488','#4f46e5','#0891b2','#15803d'];
+  const paletteOut  = ['#7c3aed','#9333ea','#db2777','#6d28d9','#c026d3','#9d174d'];
   const map = {};
   const R = 6371;
   const dist = (a, b) => {
@@ -897,6 +895,19 @@ function getComplexMeta(customOutCfg) {
     const m = state?.masterEffort?.[f.id];
     if (m && typeof m.days === 'number') return m.days;
     return calcBaseEffort(f, rulesObj);
+  };
+
+  const regionCounter = {};
+  const nextRegionLabel = (f, isOutPool) => {
+    if (isOutPool) {
+      regionCounter['용역'] = (regionCounter['용역'] || 0) + 1;
+      return '용역' + regionCounter['용역'];
+    }
+    const key = f.sido === '서울'
+      ? (f.sigungu || '서울')
+      : String(f.sido || '').replace(/(특별자치도|특별자치시|광역시|도)$/, '');
+    regionCounter[key] = (regionCounter[key] || 0) + 1;
+    return key + regionCounter[key];
   };
 
   const exAuto = (state && state.excludedAutoSetIds) || {};
@@ -916,9 +927,13 @@ function getComplexMeta(customOutCfg) {
     });
   }
 
-  const build150Pool = (pool, prefix, palette, isOutPool) => {
+  const selfPool = RAW_FACILITIES.filter(f => !customAssigned.has(f.id) && !exAuto[f.id] && !isOutsourceTarget(f, outCfg));
+  const outPool  = RAW_FACILITIES.filter(f => !customAssigned.has(f.id) && !exAuto[f.id] && isOutsourceTarget(f, outCfg));
+
+  // 1) 150m 초근접 복합세트 (동일 시·군·구 또는 150m 이내)
+  const build150Pool = (pool, palette, isOutPool) => {
     const used = new Set();
-    let gNum = 1;
+    let idxSeq = 0;
     pool.forEach(f => {
       if (used.has(f.id)) return;
       const grp = [f];
@@ -933,37 +948,43 @@ function getComplexMeta(customOutCfg) {
         }
       }
       if (grp.length > 1) {
-        const gid = prefix + gNum;
-        const col = palette[(gNum - 1) % palette.length];
+        const lbl = nextRegionLabel(f, isOutPool);
+        const col = palette[idxSeq % palette.length];
+        idxSeq++;
         grp.forEach((item, i) => {
-          map[item.id] = { gid, label: gid, tier: '150m', tierLabel: '150m복합', idx: i + 1, total: grp.length, color: col, isOutPool };
+          map[item.id] = { gid: lbl, label: lbl, tier: '150m', tierLabel: '150m복합', idx: i + 1, total: grp.length, color: col, isOutPool };
         });
-        gNum++;
       }
     });
   };
 
-  const selfPool = RAW_FACILITIES.filter(f => !customAssigned.has(f.id) && !exAuto[f.id] && !isOutsourceTarget(f, outCfg));
-  const outPool  = RAW_FACILITIES.filter(f => !customAssigned.has(f.id) && !exAuto[f.id] && isOutsourceTarget(f, outCfg));
-  build150Pool(selfPool, 'S', palette150Self, false);
-  build150Pool(outPool, '용', palette10kOut, true);
+  build150Pool(selfPool, paletteSelf, false);
+  build150Pool(outPool, paletteOut, true);
 
-  // Optional 10km near-set auto-grouping (excluding Seoul by default for smart regional separation)
+  // 2) 지역/구별 근거리 자동세트:
+  //    - 같은 시·군·구(sido + sigungu) 우선
+  //    - 수도권(경기·인천) 5km 이내, 지방(시·도 단위) 10km 이내, 서울은 구별 근거리(최대 3km)로 분리
   const use10k = !!(state && state.concepts && state.concepts.c10kmAutoSet !== false);
   const exclSeoul10k = !!(state && state.concepts && state.concepts.c10kmExcludeSeoul !== false);
 
-  const build10kPool = (pool, prefix, palette, isOutPool) => {
-    const rem = pool.filter(f => !map[f.id] && !(exclSeoul10k && f.sido === '서울'));
+  const buildRegionalNearPool = (pool, palette, isOutPool) => {
+    const rem = pool.filter(f => !map[f.id]);
     const used = new Set();
-    let kNum = 1;
+    let idxSeq = 0;
     rem.forEach(f => {
       if (used.has(f.id)) return;
+      if (f.sido === '서울' && exclSeoul10k) return;
+      const isMetro = METRO_SIDO.has(f.sido);
+      const radiusKm = f.sido === '서울' ? 3.0 : (isMetro ? 5.0 : 10.0);
+
       const grp = [f];
       let sumD = estDays(f);
       used.add(f.id);
+
       const cands = rem
-        .filter(o => !used.has(o.id) && o.sido === f.sido && dist(f, o) <= 10.0)
+        .filter(o => !used.has(o.id) && o.sido === f.sido && o.sigungu === f.sigungu && dist(f, o) <= radiusKm)
         .sort((a, b) => dist(f, a) - dist(f, b));
+
       for (const o of cands) {
         if (grp.length >= 4) break;
         const od = estDays(o);
@@ -973,20 +994,21 @@ function getComplexMeta(customOutCfg) {
           used.add(o.id);
         }
       }
+
       if (grp.length >= 2) {
-        const gid = prefix + kNum;
-        const col = palette[(kNum - 1) % palette.length];
+        const lbl = nextRegionLabel(f, isOutPool);
+        const col = palette[idxSeq % palette.length];
+        idxSeq++;
         grp.forEach((item, i) => {
-          map[item.id] = { gid, label: gid, tier: '10km', tierLabel: '10km근거리', idx: i + 1, total: grp.length, color: col, isOutPool };
+          map[item.id] = { gid: lbl, label: lbl, tier: radiusKm + 'km', tierLabel: radiusKm + 'km근거리', idx: i + 1, total: grp.length, color: col, isOutPool };
         });
-        kNum++;
       }
     });
   };
 
   if (use10k) {
-    build10kPool(selfPool, 'K', palette10kSelf, false);
-    build10kPool(outPool, 'K용', palette10kOut, true);
+    buildRegionalNearPool(selfPool, paletteSelf, false);
+    buildRegionalNearPool(outPool, paletteOut, true);
   }
 
   return map;
