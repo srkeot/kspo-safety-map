@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.2 지역·구별세트·용역1)</title>
+<title>KSPO 2027 취약체육시설 안전점검 일정·지도 시스템 (v11.3 설날주간제외·지역세트)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=1n23l24zz8"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -279,7 +279,7 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
 <header class="topbar">
   <div class="brand">
     <h1>🏟️ KSPO 취약체육시설 안전점검 일정·지도</h1>
-    <span class="badge">v11.2 지역·구별세트·용역1</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
+    <span class="badge">v11.3 설날주간제외·지역세트</span><span id="syncBadge" class="sync-badge">🟡 연결 중...</span>
   </div>
   <div class="top-controls">
     <select id="seasonSel" title="점검 회차 선택">
@@ -624,6 +624,11 @@ table.tbl th{background:#f8fafc;color:#475569;font-weight:700;}
             <option value="bridge">징검다리 평일 자동 제외 (공휴일과 주말 사이 낀 월/금·평일 제외)</option>
             <option value="week">공휴일 포함 주간(월~금) 통째로 제외</option>
           </select>
+        </div>
+        <div class="form-row" style="background:#fffbeb;padding:7px 9px;border-radius:7px;border:1px solid #fde68a;">
+          <label style="min-width:auto;font-weight:700;color:#92400e;"><input type="checkbox" id="cfgSkipSeollalWeek" checked onchange="previewSandwich()" /> 🧧 설날 주간 통째 제외 (공휴일과 별개로 설 연휴 주간 월~금 제외)</label>
+          <span style="font-size:11px;color:#78350f;margin-left:4px;">기준일:</span>
+          <input id="cfgSeollalAnchor" type="date" value="2027-02-08" onchange="previewSandwich()" style="font-size:11px;padding:2px 5px;" />
         </div>
         <div id="sandwichPreview" style="font-size:11px;color:#c2410c;background:#fff7ed;padding:7px 10px;border-radius:7px;margin-bottom:10px;"></div>
 
@@ -1091,6 +1096,8 @@ function defaultState() {
     ],
     blockedDates: [...HOLIDAYS_2027],
     sandwichMode: 'bridge',
+    skipSeollalWeek: true,
+    seollalAnchorDate: '2027-02-08',
     masterEffort: {},
     masterNotes: {},
     outOverrides: {},
@@ -1131,6 +1138,8 @@ function loadState() {
         if (t.isSupport && typeof t.provBundleSize === 'undefined') t.provBundleSize = 3;
       });
       if (!state.sandwichMode) state.sandwichMode = 'bridge';
+      if (typeof state.skipSeollalWeek === 'undefined') state.skipSeollalWeek = true;
+      if (!state.seollalAnchorDate) state.seollalAnchorDate = '2027-02-08';
       if (!state.outOverrides) state.outOverrides = {};
       if (!state.customSets) state.customSets = [];
       if (!state.excludedAutoSetIds) state.excludedAutoSetIds = {};
@@ -1373,11 +1382,20 @@ function getWeekMonFri(dateStr) {
   return { mon, fri };
 }
 
-function getSandwichBlockedSet(blockedArr, mode) {
+function getSeollalWeekSet(anchorStr) {
+  const sSet = new Set();
+  const base = anchorStr || (state && state.seollalAnchorDate) || '2027-02-08';
+  const { mon } = getWeekMonFri(base);
+  if (!mon) return sSet;
+  for (let i = 0; i < 5; i++) sSet.add(addDays(mon, i));
+  return sSet;
+}
+
+function getSandwichBlockedSet(blockedArr, mode, skipSeollal, seollalAnchor) {
   const bSet = new Set(blockedArr || state.blockedDates);
   const sMode = mode || state.sandwichMode || 'none';
+  const useSeollal = (typeof skipSeollal === 'boolean') ? skipSeollal : !!(state && state.skipSeollalWeek !== false);
   const extra = new Set();
-  if (sMode === 'none') return extra;
 
   const isOff = (d) => { const w = getDow(d); return w === 0 || w === 6 || bSet.has(d); };
 
@@ -1403,6 +1421,12 @@ function getSandwichBlockedSet(blockedArr, mode) {
       }
     });
   }
+
+  if (useSeollal) {
+    getSeollalWeekSet(seollalAnchor).forEach(d => {
+      if (!bSet.has(d)) extra.add(d);
+    });
+  }
   return extra;
 }
 
@@ -1411,7 +1435,11 @@ function getBlockReason(dateStr, team, concepts, sandwichSet, isProvincial) {
   if (dow === 0 || dow === 6) return '주말';
   if (state.blockedDates.includes(dateStr)) return dateStr.endsWith('-04-20') ? '창립기념일' : '공휴일';
   const sSet = sandwichSet || getSandwichBlockedSet();
-  if (sSet.has(dateStr)) return '🥪 샌드위치';
+  if (sSet.has(dateStr)) {
+    const sWeek = getSeollalWeekSet();
+    if (state.skipSeollalWeek !== false && sWeek.has(dateStr)) return '🧧 설날주간';
+    return '🥪 샌드위치';
+  }
   if (team && team.offDays && team.offDays.includes(dow)) return '조 불가일';
   const hasCustomMetro = !!(team && !team.isOut && Array.isArray(team.metroDays) && team.metroDays.length > 0);
   const hasCustomProv  = !!(team && !team.isOut && Array.isArray(team.provDays) && team.provDays.length > 0);
@@ -4251,6 +4279,8 @@ function openSettings(tabIdx) {
   renderTeamConfig();
   document.getElementById('cfgBlockedDates').value = state.blockedDates.join(',');
   document.getElementById('cfgSandwichMode').value = state.sandwichMode || 'none';
+  document.getElementById('cfgSkipSeollalWeek').checked = state.skipSeollalWeek !== false;
+  document.getElementById('cfgSeollalAnchor').value = state.seollalAnchorDate || '2027-02-08';
   previewSandwich();
   document.getElementById('natInput').value = curSeason().national.map(n=>`${n.date}, ${n.name}`).join('\n');
 
@@ -4424,10 +4454,14 @@ function load2027Holidays() {
 function previewSandwich() {
   const raw = document.getElementById('cfgBlockedDates').value.split(',').map(s=>s.trim()).filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s));
   const mode = document.getElementById('cfgSandwichMode').value;
-  const extra = [...getSandwichBlockedSet(raw, mode)].sort();
-  document.getElementById('sandwichPreview').innerHTML = mode === 'none'
-    ? '샌드위치 자동 회피가 꺼져 있습니다. 입력한 공휴일만 제외됩니다.'
-    : (extra.length ? `<b>🥪 자동 추가 회피일 (${extra.length}일):</b> ${extra.join(', ')}` : '현재 입력된 공휴일 기준으로 추가 회피되는 샌드위치 평일이 없습니다.');
+  const skipSeollal = !!document.getElementById('cfgSkipSeollalWeek')?.checked;
+  const sAnchor = document.getElementById('cfgSeollalAnchor')?.value || '2027-02-08';
+  const extra = [...getSandwichBlockedSet(raw, mode, skipSeollal, sAnchor)].sort();
+  const sWeek = skipSeollal ? [...getSeollalWeekSet(sAnchor)].sort() : [];
+  const sNote = skipSeollal && sWeek.length ? ` · 🧧 설날주간(${sWeek[0]}~${sWeek[sWeek.length-1]}) 제외` : '';
+  document.getElementById('sandwichPreview').innerHTML = (mode === 'none' && !skipSeollal)
+    ? '샌드위치 및 설날주간 자동 회피가 꺼져 있습니다. 입력한 공휴일만 제외됩니다.'
+    : (extra.length ? `<b>🗓️ 자동 추가 회피일 (${extra.length}일):</b> ${extra.join(', ')}<span style="color:#92400e;font-weight:700;">${sNote}</span>` : `현재 추가 회피되는 평일이 없습니다.${sNote}`);
 }
 
 function loadNationalSample() {
@@ -4439,6 +4473,8 @@ function saveTeamAndNatConfig(reschedule) {
   pushUndo();
   state.blockedDates = document.getElementById('cfgBlockedDates').value.split(',').map(s=>s.trim()).filter(Boolean);
   state.sandwichMode = document.getElementById('cfgSandwichMode').value;
+  state.skipSeollalWeek = !!document.getElementById('cfgSkipSeollalWeek')?.checked;
+  state.seollalAnchorDate = document.getElementById('cfgSeollalAnchor')?.value || '2027-02-08';
   const lines = document.getElementById('natInput').value.split('\n').map(s=>s.trim()).filter(Boolean);
   curSeason().national = lines.map(l => {
     const [d, ...rest] = l.split(',');
